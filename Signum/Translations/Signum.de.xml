@@ -650,7 +650,7 @@
     <Member Name="RestoreDefaultColumns" Description="Standard-Spalten wiederherstellen" />
     <Member Name="RightClick" Description="Rechtsklick" />
     <Member Name="RightClicking" Description="Rechtsklick" />
-    <Member Name="SearchControl" Description="Suchekomponent" />
+    <Member Name="SearchControl" Description="Suchekomponente" />
     <Member Name="SearchHelp" Description="Suchhilfe" />
     <Member Name="Shift" Description="Umschalttaste" />
     <Member Name="The0IsVeryPowerfulButCanBeIntimidatingTakeSomeTimeToLearnHowToUseItWillBeWorthIt" Description="Die {0} ist sehr mächtig, kann aber auch einschüchternd sein. Nehmen Sie sich etwas Zeit, um zu lernen, wie man es benutzt... wird es wert sein!" />
