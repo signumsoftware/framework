@@ -810,16 +810,15 @@ public static class WordTemplateLogic
 
         var file = wt.Template.RetrieveAndRemember();
 
+        var newFile = newTemplate.Template.Entity;
+
         newTemplate.SetId(wt.IdOrNull);
         newTemplate.SetIsNew(false);
         newTemplate.Ticks = wt.Ticks;
-        newTemplate.Template = wt.Template;
 
-        using (file.AllowChanges())
-        {
-            file.BinaryFile = newTemplate.Template.Entity.BinaryFile;
-            file.FileName = newTemplate.Template.Entity.FileName;
-        }
+        //The file is immutable: an unchanged one is kept, a changed one is saved as a new file
+        if (file.FileName == newFile.FileName && file.BinaryFile.AsSpan().SequenceEqual(newFile.BinaryFile))
+            newTemplate.Template = wt.Template;
 
         if (GraphExplorer.IsGraphModified(newTemplate))
         {

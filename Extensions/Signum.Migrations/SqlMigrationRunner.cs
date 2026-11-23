@@ -101,11 +101,9 @@ public class SqlMigrationRunner
         {
             string ver = dt.ToString("yyyy.MM.dd-HH.mm.ss");
 
-            string finalComment = (script.HasNoTransaction ? "NT_" : "") +FileNameValidatorAttribute.RemoveInvalidCharts(comment);
+            string finalComment = (script.HasNoTransaction ? "NT_" : "") + FileNameValidatorAttribute.RemoveInvalidCharts(comment.Trim());
 
-            string fileName = ver + "_"  + finalComment + ".sql";
-
-            File.WriteAllText(Path.Combine(MigrationsDirectory, fileName), script.ToString(), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(MigrationsDirectory, MigrationFileName(ver, finalComment)), script.ToString(), Encoding.UTF8);
 
             return (ver, finalComment);
         }
@@ -131,6 +129,11 @@ public class SqlMigrationRunner
         }
 
         return versions;
+    }
+
+    static string MigrationFileName(string version, string comment)
+    {
+        return version + (comment.HasText() ? "_" + comment : null) + ".sql";
     }
 
     private static void SetExecuted(List<MigrationInfo> migrations)
@@ -293,13 +296,14 @@ public class SqlMigrationRunner
 
             Console.WriteLine();
 
-            string version = DateTime.Now.ToString("yyyy.MM.dd-HH.mm.ss");
             string comment = SafeConsole.AskString("Comment for the new Migration? ", stringValidator: s => null).Trim();
-            string fileName = version + (comment.HasText() ? "_" + FileNameValidatorAttribute.RemoveInvalidCharts(comment) : null) + ".sql";
 
-            var fullFileName = Path.Combine(MigrationsDirectory, fileName);
+            //Commands that can not run inside a transaction (e.g. DROP FULLTEXT INDEX) go to their own NT_ files
+            var versions = SaveMigrations(script, comment);
 
-            File.WriteAllText(fullFileName, script.ToString(), Encoding.UTF8);
+            var main = versions.Where(a => !a.comment.StartsWith("NT_")).DefaultIfEmpty(versions.First()).First();
+
+            var fullFileName = Path.Combine(MigrationsDirectory, MigrationFileName(main.version, main.comment));
 
             AfterCreatingMigration?.Invoke(fullFileName, rep);
 
