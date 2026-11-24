@@ -9,7 +9,7 @@ import {
 } from './FindOptions';
 import { hasToArray, QueryToken } from './QueryToken';
 import { FilterOperation } from './Signum.DynamicQuery';
-import { Entity, Lite, SearchMessage, JavascriptMessage, getToString, MList, newMListElement, liteKey } from './Signum.Entities';
+import { Entity, Lite, SearchMessage, JavascriptMessage, getToString, MList, newMListElement, liteKey, isLite } from './Signum.Entities';
 import { CollectionMessage } from './Signum.External';
 import {
   TypeReference,
@@ -616,6 +616,11 @@ function getAllSubConditions(fg: FilterGroupOptionParsed): FilterConditionOption
 function getDomainFindOptions(filterToken: QueryToken, ffc: Finder.FilterFormatterContext): FindOptions | undefined {
   const entry = Finder.domainRegistry.get(filterToken.type.name)!;
   const parents = findParentTokensInRegistry(filterToken, ffc.queryDescription, Finder.domainRegistry);
+
+  //The query may filter the domain field through this very reference (Type.Kind while filtering by Type),
+  //and not only on a parent that happens to share it, so this token counts as a source of domain as well.
+  parents.push({ tokenStr: new QueryTokenString(filterToken.fullKey), typeName: filterToken.type.name });
+
   const allDomains: any[] = [];
   for (const parent of parents) {
     const parentEntry = Finder.domainRegistry.get(parent.typeName)!;
@@ -630,7 +635,8 @@ function getDomainFindOptions(filterToken: QueryToken, ffc: Finder.FilterFormatt
   if (allDomains.length == 0 && extraFilters.length == 0)
     return undefined;
 
-  var distinctDomains = allDomains.distinctBy(liteKey);
+  //A domain value is a reference or a simple value like an enum, and only the first has a key of its own.
+  var distinctDomains = allDomains.distinctBy(d => isLite(d) ? liteKey(d) : d);
 
   return {
     queryName: entry.type,
@@ -720,7 +726,11 @@ export function initFilterValueFormatRules(): Finder.FilterValueFormatter[] {
       name: "Lite_LowPopulation",
       applicable: (f, ffc) => isFilterCondition(f) && f.token?.filterType == "Lite" && tryGetTypeInfos(f.token!.type).every(ti => ti == null || ti.isLowPopulation),
       renderValue: (f, ffc) => {
-        return <EntityCombo ctx={ffc.ctx} type={f.token!.type} create={false} onChange={() => ffc.handleValueChange(f)} label={ffc.label} mandatory={ffc.mandatory} />;
+        //A combo shows the whole domain at once, so narrowing it matters here even more than in the EntityLine.
+        const fo = Finder.domainRegistry.has(f.token!.type.name) ? getDomainFindOptions(f.token!, ffc) : undefined;
+        return <EntityCombo ctx={ffc.ctx} type={f.token!.type} create={false} onChange={() => ffc.handleValueChange(f)} label={ffc.label} mandatory={ffc.mandatory}
+          findOptions={fo}
+        />;
       }
     },
     {
