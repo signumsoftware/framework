@@ -2,9 +2,9 @@ import * as React from 'react'
 import { classes } from '@framework/Globals'
 import { Constructor } from '@framework/Constructor'
 import { TypeContext } from '@framework/TypeContext'
-import { Type, getSymbol } from '@framework/Reflection'
+import { PropertyRoute, Type, getSymbol } from '@framework/Reflection'
 import { FormGroup } from '@framework/Lines/FormGroup'
-import { ModifiableEntity, Lite, Entity, MList, SearchMessage, EmbeddedEntity, EntityControlMessage, getToString } from '@framework/Signum.Entities'
+import { ModifiableEntity, Lite, Entity, MList, SearchMessage, EmbeddedEntity, EntityControlMessage, getToString, isLite } from '@framework/Signum.Entities'
 import { IFile, FileTypeSymbol } from '../Signum.Files'
 import { FileDownloader, FileDownloaderConfiguration, DownloadBehaviour } from './FileDownloader'
 import { FileUploader } from './FileUploader'
@@ -34,6 +34,7 @@ interface MultiFileImageLineProps<V extends ModifiableEntity/* & IFile*/ | Lite<
   maxSizeInBytes?: number;
   getFileFromElement?: (ectx: NoInfer<V>) => ModifiableEntity & IFile | Lite<IFile & Entity>;
   createElementFromFile?: (file: ModifiableEntity & IFile) => Promise<NoInfer<V> | undefined>;
+  propertyRoute?: PropertyRoute; //For AutoLineModal: describes the files where the ctx has no route of its own
   ref?: React.Ref<MultiFileImageLineController<V>>;
 }
 
@@ -42,7 +43,7 @@ export class MultiFileImageLineController<V extends ModifiableEntity /*& IFile*/
   override overrideProps(p: MultiFileImageLineProps<V>, overridenProps: MultiFileImageLineProps<V>): void {
     super.overrideProps(p, overridenProps);
 
-    let pr = p.ctx.propertyRoute;
+    let pr = p.ctx.propertyRoute ?? p.propertyRoute;
     if (pr) {
       if (p.getFileFromElement)
         pr = pr.addMember("Indexer", "", true).addLambda(p.getFileFromElement);
@@ -129,8 +130,8 @@ export function MultiFileImageLine<V extends ModifiableEntity /*& IFile*/ | Lite
               fileType={p.fileType}
               onFileCreated={c.handleFileLoaded}
               typeName={p.getFileFromElement ?
-                p.ctx.propertyRoute!.addMember("Indexer", "", true).addLambda(p.getFileFromElement).typeReference().name! :
-                p.ctx.propertyRoute!.typeReference().name}
+                (p.ctx.propertyRoute ?? p.propertyRoute)!.addMember("Indexer", "", true).addLambda(p.getFileFromElement).typeReference().name! :
+                ((p.ctx.propertyRoute ?? p.propertyRoute)?.typeReference() ?? p.type!).name}
               buttonCss={p.ctx.buttonClass}
               fileDropCssClass={c.mandatoryClass ?? undefined}
               divHtmlAttributes={{ className: "sf-file-line-new" }} />}
@@ -143,7 +144,8 @@ export function MultiFileImageLine<V extends ModifiableEntity /*& IFile*/ | Lite
   function renderFile(ctx: TypeContext<ModifiableEntity & IFile | Lite<IFile & Entity>>) {
     const val = ctx.value!;
 
-    return ctx.propertyRoute!.typeReference().isLite ?
+    //Without a route (AutoLineModal) the value itself tells: it can be the file of an element, not the element
+    return (ctx.propertyRoute?.typeReference().isLite ?? isLite(val)) ?
       <FetchAndRemember lite={val! as Lite<IFile & Entity>}>{file => <FileImage file={file} {...p.imageHtmlAttributes} style={{ maxWidth: "100px" }} />}</FetchAndRemember> :
       <FileImage file={val as IFile & ModifiableEntity} {...p.imageHtmlAttributes} style={{ maxWidth: "100px" }} onClick={e => ImageModal.show(val as IFile & ModifiableEntity, e)} />;
   }
