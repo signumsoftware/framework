@@ -15,9 +15,14 @@ public class AliasGenerator
         return GetUniqueAlias("s" + (selectAliasCount++));
     }
 
+    //In PostgreSQL 'UPDATE my_table set SET ...' fails: the parser reads the first 'set' as the SET keyword, not as the
+    //table alias. SET is not a reserved keyword, so SqlEscape does not quote it (e.g. send_email_task -> set).
+    static bool IsUnusableAlias(string alias, bool isPostgres) =>
+        isPostgres && string.Equals(alias, "set", StringComparison.OrdinalIgnoreCase);
+
     public Alias GetUniqueAlias(string baseAlias)
     {
-        if (usedAliases.Add(baseAlias))
+        if (!IsUnusableAlias(baseAlias, isPostgres) && usedAliases.Add(baseAlias))
             return new Alias(baseAlias, isPostgres);
 
         for (int i = 1; ; i++)
