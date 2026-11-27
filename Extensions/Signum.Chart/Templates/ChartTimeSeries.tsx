@@ -15,6 +15,7 @@ import { IChartBase, UserChartEntity } from '../UserChart/Signum.Chart.UserChart
 import UserQuery from '../../Signum.UserQueries/Templates/UserQuery';
 import { UserQueryEntity } from '../../Signum.UserQueries/Signum.UserQueries';
 import { UserAssetClient } from '../../Signum.UserAssets/UserAssetClient';
+import { SafeSlideDownTransition } from '../../../Signum/React/Components/SafeSlideDownTransition';
 
 
 export default function ChartTimeSeries(p: { chartTimeSeries: ChartTimeSeriesEmbedded, chartBase: IChartBase, onChange: () => void }): React.JSX.Element {
@@ -75,7 +76,7 @@ export default function ChartTimeSeries(p: { chartTimeSeries: ChartTimeSeriesEmb
             ts[field] = e.target.value;
             p.onChange();
 
-          }} /> : <DateTimePicker value={m?.toJSDate()} onChange={handleDatePickerOnChange}
+          }} /> : <DateTimePicker popupTransition={SafeSlideDownTransition} value={m?.toJSDate()} onChange={handleDatePickerOnChange}
             inputProps={{ style: { width: "150px" } }}
             valueEditFormat={luxonFormat} valueDisplayFormat={luxonFormat} includeTime={true} messages={{ dateButton: JavascriptMessage.Date.niceToString() }} />}
         </div>

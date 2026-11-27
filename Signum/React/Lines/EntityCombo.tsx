@@ -16,6 +16,7 @@ import { useDropdownListSearchLabel } from '../Components/DropdownListSearch'
 import { ResultTable } from '../Search'
 import { getTimeMachineIcon } from './TimeMachineIcon'
 import { TextHighlighter } from '../Components/Typeahead'
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition';
 
 
 
@@ -260,7 +261,7 @@ export function EntityComboSelect<V extends Entity | Lite<Entity> | null>(p: Ent
 
   if (p.onRenderItem) {
     return (
-      <DropdownList
+      <DropdownList popupTransition={SafeSlideDownTransition}
         {...searchLabel}
         className={classes(ctx.formControlClass, p.mandatoryClass)} data={getOptionRows()}
         onChange={(row, e) => p.onChange(e.originalEvent, row?.entity as AsLite<V> ?? null)}
