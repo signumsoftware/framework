@@ -28,6 +28,7 @@ import { AutoLine } from '../Lines/AutoLine'
 import SelectorModal from '../SelectorModal'
 import { getFilterType } from '../QueryToken'
 import { LinkButton } from '../Basics/LinkButton'
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition';
 
 
 interface MultiPropertySetterModalProps extends IModalProps<boolean | undefined> {
@@ -445,7 +446,7 @@ export function PropertyPart(p: PropertyPartProps): React.ReactElement | null {
 
   return (
     <div className="sf-property-part" onKeyUp={handleKeyUp} onKeyDown={handleKeyUp}>
-      <DropdownList
+      <DropdownList popupTransition={SafeSlideDownTransition}
         {...searchLabel}
         filter="contains"
         data={subMembers}
