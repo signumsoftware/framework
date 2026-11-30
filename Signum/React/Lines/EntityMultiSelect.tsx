@@ -17,6 +17,7 @@ import { classes } from '../Globals';
 import { getTimeMachineIcon } from './TimeMachineIcon';
 import Input from 'react-widgets-up/Input';
 import { JSX } from 'react/jsx-runtime';
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition';
 
 export interface EntityMultiSelectProps<V extends Lite<Entity> | Entity> extends EntityListBaseProps<V> {
   onRenderItem?: (item: ResultRow) => React.ReactNode;
@@ -115,7 +116,7 @@ export function EntityMultiSelect<V extends Lite<Entity> | Entity>(props: Entity
       helpTextOnTop={helpTextOnTop}
       htmlAttributes={{ ...c.baseHtmlAttributes(), ...p.formGroupHtmlAttributes }}>
       {inputId => <div className={classes(p.ctx.rwWidgetClass, c.mandatoryClass ? c.mandatoryClass + "-widget" : undefined)}>
-        <Multiselect<any>
+        <Multiselect<any> popupTransition={SafeSlideDownTransition}
           id={inputId}
           readOnly={p.ctx.readOnly}
           dataKey={item => isMListElement(item) ? liteKey(getLite(item.element)) : liteKey((item as ResultRow).entity!)}
