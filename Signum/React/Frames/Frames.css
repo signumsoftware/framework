@@ -80,6 +80,11 @@
 .sf-chooser-button {
     width: 100%;
     margin-bottom: 6px;
+}
+
+/* A button given a color of its own (SelectorConfig.buttonColor) keeps the colors of its variant.
+   :where keeps the specificity of the rule what it was, so .btn:hover still wins over it. */
+.sf-chooser-button:where(:not(.sf-chooser-colored)) {
     color: var(--bs-body-color);
     background-color: var(--bs-body-bg);
     border-color: var(--bs-border-color);

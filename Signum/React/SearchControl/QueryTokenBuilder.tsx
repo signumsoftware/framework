@@ -13,6 +13,7 @@ import { StyleContext } from '../Lines';
 import { SearchMessage } from '../Signum.Entities';
 import { useAPI, useForceUpdate } from '../Hooks';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition';
 
 interface QueryTokenBuilderProps {
   prefixQueryToken?: QueryToken | undefined;
@@ -185,7 +186,7 @@ export function QueryTokenPart(p: QueryTokenPartProps): React.ReactElement | nul
     //<ParentTokenContext.Provider value={p.parentToken}>
     <div className="sf-query-token-part" onKeyUp={handleKeyUp} onKeyDown={handleKeyUp}>
       {p.selectedToken || p.parentToken == null || p.defaultOpen ?
-        <DropdownList
+        <DropdownList popupTransition={SafeSlideDownTransition}
           {...searchLabel}
           disabled={p.readOnly}
           selectIcon={open && doAutoExpand ? <FontAwesomeIcon aria-hidden={true} icon="magnifying-glass" /> : undefined}
