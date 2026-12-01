@@ -10,18 +10,24 @@ namespace Signum.Files;
 public class FilesController : ControllerBase
 {
     [HttpGet("api/files/downloadFile/{fileId}")]
-    public FileStreamResult DownloadFile(string fileId)
+    public IActionResult DownloadFile(string fileId)
     {
-        var file = Database.Retrieve<FileEntity>(PrimaryKey.Parse(fileId, typeof(FileEntity)));
+        var pk = PrimaryKey.Parse(fileId, typeof(FileEntity));
+        var file = Database.Query<FileEntity>().SingleOrDefaultEx(f => f.Id == pk);
+        if (file == null)
+            return NotFound(); //Entity deleted or not visible for the current user
 
         return MimeMapping.GetFileStreamResult(new MemoryStream(file.BinaryFile), file.FileName);
 
     }
 
     [HttpGet("api/files/downloadFilePath/{filePathId}")]
-    public FileStreamResult DownloadFilePath(string filePathId)
+    public IActionResult DownloadFilePath(string filePathId)
     {
-        var filePath = Database.Retrieve<FilePathEntity>(PrimaryKey.Parse(filePathId, typeof(FilePathEntity)));
+        var pk = PrimaryKey.Parse(filePathId, typeof(FilePathEntity));
+        var filePath = Database.Query<FilePathEntity>().SingleOrDefaultEx(f => f.Id == pk);
+        if (filePath == null)
+            return NotFound(); //Entity deleted or not visible for the current user
 
         Response.GetTypedHeaders().CacheControl = FilesCacheControl(filePath);
 
