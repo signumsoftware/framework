@@ -148,7 +148,7 @@ export namespace UserOperation {
   export const Save : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Save");
   export const Reactivate : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Reactivate");
   export const Deactivate : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Deactivate");
-  export const AutoDeactivate : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.AutoDeactivate");
+  export const MakeDormant : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.MakeDormant");
   export const Delete : Operations.DeleteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Delete");
 }
 
@@ -157,7 +157,7 @@ export type UserState =
   "New" |
   "Active" |
   "Deactivated" |
-  "AutoDeactivate";
+  "Dormant";
 
 export namespace UserTypeCondition {
   export const DeactivatedUsers : Rules.TypeConditionSymbol = registerSymbol("TypeCondition", "UserTypeCondition.DeactivatedUsers");

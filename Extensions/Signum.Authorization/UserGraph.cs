@@ -39,14 +39,14 @@ public class UserGraph : Graph<UserEntity, UserState>
             },
         }.Register();
 
-        new Execute(UserOperation.AutoDeactivate)
+        new Execute(UserOperation.MakeDormant)
         {
             FromStates = { UserState.Active },
-            ToStates = { UserState.AutoDeactivate },
+            ToStates = { UserState.Dormant },
             Execute = (u, _) =>
             {
                 u.DisabledOn = Clock.Now;
-                u.State = UserState.AutoDeactivate;
+                u.State = UserState.Dormant;
 
                 AuthLogic.RecentlyUsersDisabled.Reset();
                 var rt = UserTicketLogic.RemoveTickets(u);
@@ -55,7 +55,7 @@ public class UserGraph : Graph<UserEntity, UserState>
 
         new Execute(UserOperation.Reactivate)
         {
-            FromStates = { UserState.Deactivated, UserState.AutoDeactivate },
+            FromStates = { UserState.Deactivated, UserState.Dormant },
             ToStates = { UserState.Active },
             Execute = (u, _) =>
             {
@@ -68,7 +68,7 @@ public class UserGraph : Graph<UserEntity, UserState>
 
         new Delete(UserOperation.Delete)
         {
-            FromStates = { UserState.Deactivated, UserState.AutoDeactivate, UserState.Active },
+            FromStates = { UserState.Deactivated, UserState.Dormant, UserState.Active },
             Delete = (u, _) =>
             {
                 u.Delete();

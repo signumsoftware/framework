@@ -207,11 +207,13 @@
     <Member Name="Create" Description="Crear" />
     <Member Name="Deactivate" Description="Desactivar" />
     <Member Name="Delete" Description="Eliminar" />
+    <Member Name="MakeDormant" Description="Dormir" />
     <Member Name="Reactivate" Description="Reactivar" />
     <Member Name="Save" Description="Guardar" />
     <Member Name="SetPassword" Description="Establecer la contraseña" />
   </Type>
   <Type Name="UserState" Description="Estado del usuario">
+    <Member Name="Dormant" Description="Dormido" />
     <Member Name="New" Description="Nuevo" />
   </Type>
   <Type Name="UserTicketEntity" Description="Ticket de usuario" Gender="m">

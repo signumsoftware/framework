@@ -353,17 +353,17 @@
     <Member Name="UserIsNotActive" Description="Benutzer ist nicht aktiv" />
   </Type>
   <Type Name="UserOperation">
-    <Member Name="AutoDeactivate" Description="Automatisch deaktivieren" />
     <Member Name="Create" Description="Erstellen" />
     <Member Name="Deactivate" Description="Deaktivieren" />
     <Member Name="Delete" Description="Löschen" />
+    <Member Name="MakeDormant" Description="Ruhend setzen" />
     <Member Name="Reactivate" Description="Reaktivieren" />
     <Member Name="Save" Description="Speichern" />
   </Type>
   <Type Name="UserState" Description="Benutzerstatus">
     <Member Name="Active" Description="Aktiv" />
-    <Member Name="AutoDeactivate" Description="Automatisch deaktivieren" />
     <Member Name="Deactivated" Description="Deaktiviert" />
+    <Member Name="Dormant" Description="Ruhend" />
     <Member Name="New" Description="Neu" />
   </Type>
   <Type Name="UserTicketEntity" Description="Benutzerticket" PluralDescription="Benutzertickets" Gender="n">

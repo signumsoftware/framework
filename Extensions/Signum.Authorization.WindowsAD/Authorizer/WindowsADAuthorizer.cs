@@ -171,7 +171,7 @@ public class WindowsADAuthorizer : ICustomAuthorizer, IDirectoryInviter
 
     public virtual void UpdateUserInternal(UserEntity user, IAutoCreateUserContext ctx)
     {
-        if (user.State == UserState.AutoDeactivate)
+        if (user.State == UserState.Dormant)
         {
             user.State = UserState.Active;
             user.DisabledOn = null;
