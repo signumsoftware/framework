@@ -196,9 +196,15 @@ public static class AuthLogic
         if (db != null)
             return db;
 
-        using (AuthLogic.Disable()) 
+        using (AuthLogic.Disable())
         using (OperationLogic.AllowSave<RoleEntity>())
         {
+            // rolesByName is only invalidated after the transaction commits, so a merge role
+            // created earlier in the same transaction is not in the cache yet.
+            var inDb = Database.Query<RoleEntity>().Where(r => r.Name == newName).Select(r => r.ToLite()).SingleOrDefaultEx();
+            if (inDb != null)
+                return inDb;
+
             var result = new RoleEntity
             {
                 Name = newName,
