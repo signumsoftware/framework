@@ -86,7 +86,10 @@ export namespace AzureADAuthenticator {
     if (config.type == "B2C")
       msalConfig.auth.knownAuthorities = [`${config.tenantName}.b2clogin.com`];
     else if (config.type == "ExternalID")
-      msalConfig.auth.knownAuthorities = [config.tenantName];
+      msalConfig.auth.knownAuthorities = [
+        config.tenantName,
+        `${config.tenantId}.ciamlogin.com`, //The discovery document returns a GUID-based issuer (https://{tenantId}.ciamlogin.com/{tenantId}/v2.0) that MSAL validates against knownAuthorities
+      ];
   
     return msal.createStandardPublicClientApplication(msalConfig);
   }
