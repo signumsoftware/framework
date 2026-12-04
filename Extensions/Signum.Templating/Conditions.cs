@@ -199,11 +199,11 @@ public class ConditionQuantifier : ConditionBase
 
     public override void Synchronize(TemplateSynchronizationContext sc, string remainingText)
     {
-        Collection?.Synchronize(sc, remainingText, false);
-
+        //Synchronizing the collection declares its parameter, so it happens inside the scope: outside,
+        //the parameter would leak into the @if block and clash with a quantifier nested in it that reuses the name
         using (sc.NewScope())
         {
-            Collection?.Declare(sc.Variables);
+            Collection?.Synchronize(sc, remainingText, false);
 
             Body?.Synchronize(sc, remainingText);
         }
@@ -211,7 +211,7 @@ public class ConditionQuantifier : ConditionBase
 
     public override void ToStringInternal(StringBuilder sb, ScopedDictionary<string, ValueProviderBase> variables)
     {
-        var token = Collection?.ToString(variables, null) ?? "";
+        var token = Collection?.ToStringWithoutBrackets(variables) ?? "";
 
         //The strategy lives in the token while it is parsed and in the name while it is written
         if (Strategy != QuantifierStrategy.InMemory)

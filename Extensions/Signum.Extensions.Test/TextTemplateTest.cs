@@ -23,6 +23,7 @@ public class TextTemplateTest
         public bool IsPublic { get; set; }
         public GuestModel? Owner { get; set; }
         public List<GuestModel> Guests { get; set; } = new();
+        public List<GuestModel> Owners { get; set; } = new();
     }
 
     static MeetingModel Kickoff() => new MeetingModel
@@ -216,6 +217,18 @@ public class TextTemplateTest
     public void AnyKeywordIsRejected()
     {
         Assert.Contains("no longer supported", Errors("@any[m:Guests]yes@endany"));
+    }
+
+    [Fact]
+    public void QuantifierParameterIsScopedToTheLambdaWhenSynchronizing()
+    {
+        //The same parameter name over another collection, in a nested @if and next to it
+        var template = "@if[m:Guests.Any($g => $g.Age>40)]@if[m:Owners.Any($g => $g.Age>40)]yes@endif@endif" +
+            "@if[m:Guests.Any($g => $g.Age>40) && m:Owners.Any($g => $g.Age>40)]yes@endif";
+
+        var sc = new TemplateSynchronizationContext(null!, null!, new StringDistance(), null, typeof(MeetingModel));
+
+        Assert.Equal(template, TextTemplateParser.Synchronize(template, sc));
     }
 
     [Fact]
