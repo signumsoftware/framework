@@ -294,6 +294,13 @@ public static class LineContainerExtensions
         return new FileLineProxy(lineLocator.ElementLocator, lineLocator.Route);
     }
 
+    public static MultiFileLineProxy MultiFileLine<T, V>(this ILineContainer<T> lineContainer, Expression<Func<T, V>> property)
+        where T : IModifiableEntity
+    {
+        var lineLocator = lineContainer.LineLocator(property);
+        return new MultiFileLineProxy(lineLocator.ElementLocator, lineLocator.Route);
+    }
+
     public static EntityLineProxy EntityLine<T, V>(this ILineContainer<T> lineContainer, Expression<Func<T, V>> property)
         where T : IModifiableEntity
     {
