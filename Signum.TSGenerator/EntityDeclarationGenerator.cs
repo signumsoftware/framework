@@ -15,6 +15,7 @@ public class PreloadingAssemblyResolver : DefaultAssemblyResolver
     public AssemblyDefinition Signum { get; private set; }
 
     Dictionary<string, string> assemblyLocations;
+    readonly Dictionary<string, AssemblyDefinition> loadedAssemblies = new Dictionary<string, AssemblyDefinition>();
     readonly ReaderParameters rp;
 
     public PreloadingAssemblyResolver(Dictionary<string, string> assemblyLocations)
@@ -23,14 +24,24 @@ public class PreloadingAssemblyResolver : DefaultAssemblyResolver
 
         this.assemblyLocations = assemblyLocations;
 
-        this.RegisterAssembly(this.SignumUtilities = ModuleDefinition.ReadModule(assemblyLocations["Signum.Utilities"], rp).Assembly);
-        this.RegisterAssembly(this.Signum = ModuleDefinition.ReadModule(assemblyLocations["Signum"], rp).Assembly);
+        this.SignumUtilities = Load("Signum.Utilities");
+        this.Signum = Load("Signum");
     }
 
     public override AssemblyDefinition Resolve(AssemblyNameReference name)
     {
-        var assembly = ModuleDefinition.ReadModule(this.assemblyLocations[name.Name], rp).Assembly;
+        return Load(name.Name);
+    }
 
+    //Opening a dll can be expensive (antivirus on-access scan), so each one is read only once
+    AssemblyDefinition Load(string assemblyName)
+    {
+        if (loadedAssemblies.TryGetValue(assemblyName, out var assembly))
+            return assembly;
+
+        assembly = ModuleDefinition.ReadModule(this.assemblyLocations[assemblyName], rp).Assembly;
+
+        loadedAssemblies.Add(assemblyName, assembly);
         this.RegisterAssembly(assembly);
 
         return assembly;
