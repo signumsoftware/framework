@@ -1356,7 +1356,7 @@ export class SearchControlLoaded extends React.Component<SearchControlLoadedProp
       }
 
       menuItems.push(<Dropdown.Item className="sf-restore-default-columns" onClick={this.handleRestoreDefaultColumn}>
-        {getResotreDefaultColumnsIcon()}&nbsp;{JavascriptMessage.restoreDefaultColumns.niceToString()}
+        {getRestoreDefaultColumnsIcon()}&nbsp;{JavascriptMessage.restoreDefaultColumns.niceToString()}
       </Dropdown.Item>);
 
       menuItems.push(<Dropdown.Divider />);
@@ -2491,12 +2491,15 @@ export class SearchControlLoaded extends React.Component<SearchControlLoadedProp
   }
 }
 
-export function getResotreDefaultColumnsIcon(): React.ReactElement {
+export function getRestoreDefaultColumnsIcon(): React.ReactElement {
   return <span className="fa-layers fa-fw icon">
     <FontAwesomeIcon aria-hidden={true} icon="table-columns" transform="left-2" color="var(--bs-secondary-color)" />
     <FontAwesomeIcon aria-hidden={true} icon="rotate-left" transform="shrink-4 up-8 right-8" color="var(--bs-body-color)" />
   </span>
 }
+
+/** @deprecated Misspelled, use getRestoreDefaultColumnsIcon */
+export const getResotreDefaultColumnsIcon: () => React.ReactElement = getRestoreDefaultColumnsIcon;
 
 export function getGroupByThisColumnIcon(): React.ReactElement {
   return <span className="fa-layers fa-fw icon">

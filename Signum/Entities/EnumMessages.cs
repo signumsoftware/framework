@@ -440,30 +440,30 @@ public enum SearchHelpMessage
 {
     SearchHelp,
     SearchControl,
-    [Description("The {0} is very powerful, but can be intimidating. Take some time to learn how to use it... will be worth it!")]
+    [Description("The {0} is very powerful, but it may seem complex at first. Take a few minutes to learn how to use it, it's worth it!")]
     The0IsVeryPowerfulButCanBeIntimidatingTakeSomeTimeToLearnHowToUseItWillBeWorthIt,
     TheBasics,
-    [Description("Currently we are in the query {0}, you can open a {1} by clicking the {2} icon, or doing {3} in the row (but not in a link!).")]
+    [Description("You are in the query {0}. You can open a {1} by clicking the {2} icon, or with a {3} on the row (but not on a link!).")]
     CurrentlyWeAreInTheQuery0YouCanOpenA1ByClickingThe2IconOrDoing3InTheRowButNotInALink,
-    [Description("Currently we are in the query {0}, grouped by {1}, you can open a group by clicking the {2} icon, or doing {3} in the row (but not in a link!).")]
+    [Description("You are in the query {0}, grouped by {1}. You can open a group by clicking the {2} icon, or with a {3} on the row (but not on a link!).")]
     CurrentlyWeAreInTheQuery0GroupedBy1YouCanOpenAGroupByClickingThe2IconOrDoing3InTheRowButNotInALink,
     [Description("double-click")]
     DoubleClick,
     GroupedBy,
-    [Description("Doing {0} in the row will select the entity and close the modal automatically, alternatively you can select one entity and click OK.")]
+    [Description("A {0} on a row selects the entity and closes the dialog. Alternatively, you can select an entity and click OK.")]
     Doing0InTheRowWillSelectTheEntityAndCloseTheModalAutomaticallyAlternativelyYouCanSelectOneEntityAndClickOK,
-    [Description("You can use the prepared filters on the top to quickly find the {0} you are looking for.")]
+    [Description("You can use the prepared filters at the top to quickly find the {0} you are looking for.")]
     YouCanUseThePreparedFiltersOnTheTopToQuicklyFindThe0YouAreLookingFor,
-    [Description("Ordering results")]
+    [Description("Sorting results")]
     OrderingResults,
-    [Description("You can order results by clicking in a column header, default ordering is {0} and by clicking again it changes to {1}. You can order by more than one column if you keep {2} down when clicking on the columns header.")]
+    [Description("You can sort the results by clicking a column header. The default order is {0}, clicking again changes it to {1}. You can sort by more than one column by holding {2} while clicking the column headers.")]
     YouCanOrderResultsByClickingInAColumnHeaderDefaultOrderingIs0AndByClickingAgainItChangesTo1YouCanOrderByMoreThanOneColumnIfYouKeep2DownWhenClickingOnTheColumnsHeader,
     Ascending,
     Descending,
     Shift,
     [Description("Change columns")]
     ChangeColumns,
-    [Description("You are not limited to the columns you see! The default columns can be changed by {0} in a column header and then select {1}, {2} or {3}.")]
+    [Description("You are not limited to the columns you see! You can change the default columns by {0} a column header and selecting {1}, {2} or {3}.")]
     YouAreNotLimitedToTheColumnsYouSeeTheDefaultColumnsCanBeChangedBy0InAColumnHeaderAndThenSelect123,
     [Description("right-clicking")]
     RightClicking,
@@ -479,17 +479,17 @@ public enum SearchHelpMessage
     YouCanAlso0TheColumnsByDraggingAndDroppingThemToAnotherPosition,
     [Description("rearrange")]
     Rearrange,
-    [Description("When inserting, the new column will be added before or after the selected column, depending where you {0}.")]
+    [Description("When inserting, the new column is added before or after the selected column, depending on where you {0}.")]
     WhenInsertingTheNewColumnWillBeAddedBeforeOrAfterTheSelectedColumnDependingWhereYou0,
-    [Description("Click on the {0} button to open the Advanced filters, this will allow you create complex filters manually by selecting the {1} of the entity (or a related entities), a comparison {2} and a {3} to compare.")]
+    [Description("Click the {0} button to open the advanced filters. There you can build complex filters by selecting a {1} of the entity (or of a related entity), a comparison {2} and a {3} to compare with.")]
     ClickOnThe0ButtonToOpenTheAdvancedFiltersThisWillAllowYouCreateComplexFiltersManuallyBySelectingThe1OfTheEntityOrARelatedEntitiesAComparison2AndA3ToCompare,
-    [Description("Trick: You can {0} on a {1} and choose {2} to quickly filter by this column. Even more, you can {3} to filter by this {4} directly.")]
+    [Description("Tip: {0} a {1} and choose {2} to quickly filter by that column. You can also {3} a cell to filter by its {4} directly.")]
     TrickYouCan0OnA1AndChoose2ToQuicklyFilterByThisColumnEvenMoreYouCan3ToFilterByThis4Directly,
     [Description("column header")]
     ColumnHeader,
-    [Description("Grouping results by one (or more) column")]
+    [Description("Grouping results by one (or more) columns")]
     GroupingResultsByOneOrMoreColumn,
-    [Description("You can group results by {0} in a column header and selecting {1}. All the columns will disapear except the selected one and an agregation column (typically {2}).")]
+    [Description("You can group results by {0} a column header and selecting {1}. All columns disappear except the selected one and an aggregate column (typically {2}).")]
     YouCanGroupResultsBy0InAColumnHeaderAndSelecting1AllTheColumnsWillDisappearExceptTheSelectedOneAndAnAggregationColumnTypically2,
     [Description("Group by this column")]
     GroupByThisColumn,
@@ -497,47 +497,26 @@ public enum SearchHelpMessage
     GroupHelp,
     [Description("Any new column should either be an aggregate {0} or it will be considered a new group key {1}.")]
     AnyNewColumnShouldEitherBeAnAggregate0OrItWillBeConsideredANewGroupKey1,
-    [Description("Once grouping you can filter normally or using aggregates as the field ({0}).")]
+    [Description("Once grouped, you can filter normally or use aggregates as the field ({0}).")]
     OnceGroupingYouCanFilterNormallyOrUsingAggregatesAsTheField0,
     [Description("in SQL")]
     InSql,
-    [Description("Finally you can stop grouping by {0} in a column header and select {1}")]
+    [Description("Finally, you can stop grouping by {0} a column header and selecting {1}.")]
     FinallyYouCanStopGroupingBy0InAColumnHeaderAndSelect1,
     [Description("Restore default columns")]
     RestoreDefaultColumns,
-    [Description("A query expression could be any field of the")]
-    AQueryExpressionCouldBeAnyFieldOfThe,
-    [Description("like")]
-    Like,
-    [Description("or any other field that you see in the")]
-    OrAnyOtherFieldThatYouSeeInThe,
-    [Description("when you click")]
-    WhenYouClick,
-    [Description("icon) or any related entity.")]
-    IconOrAnyRelatedEntity,
-    [Description("A query expression could be any column of the")]
-    AQueryExpressionCouldBeAnyColumnOfThe,
-    [Description("or any other field that you see in the Project when you click")]
-    OrAnyOtherFieldThatYouSeeInTheProjectWhenYouClick,
-    [Description("The operation that will be used to compare the")]
-    TheOperationThatWillBeUsedToCompareThe,
-    [Description("with the")]
-    WithThe,
-    [Description("Equals, Distinct, GreaterThan")]
-    EqualsDistinctGreaterThan,
-    [Description("etc...")]
-    Etc,
-    [Description("The value that will be compared with the")]
-    TheValueThatWillBeComparedWithThe,
-    [Description("typically has the same type as the field, but some operators like")]
-    TypicallyHasTheSameTypeAsTheFieldButSomeOperatorsLike,
-    [Description("allow to select multiple values.")]
-    AllowToSelectMultipleValues,
+    [Description("Any field of the {0} (like {1}), any other field you see when you open a {0} with the {2} icon, or a field of a related entity.")]
+    AnyFieldOfThe0Like1AnyOtherFieldYouSeeWhenYouOpenA0WithThe2IconOrAFieldOfARelatedEntity,
+    [Description("Any column of the query {0} (like {1}), any field of the {2} you see when you click the {3} icon, or a field of a related entity.")]
+    AnyColumnOfTheQuery0Like1AnyFieldOfThe2YouSeeWhenYouClickThe3IconOrAFieldOfARelatedEntity,
+    [Description("The operation used to compare the {0} with the {1}, like {2}.")]
+    TheOperationUsedToCompareThe0WithThe1Like2,
+    [Description("The value the {0} is compared with. It usually has the same type as the field, but some operators like {1} and {2} allow selecting multiple values.")]
+    TheValueThe0IsComparedWithItUsuallyHasTheSameTypeAsTheFieldButSomeOperatorsLike1And2AllowSelectingMultipleValues,
     [Description("You are editing a column, let me explain what each field does:")]
     YouAreEditingAColumnLetMeExplainWhatEachFieldDoes,
     [Description("Can be used as the first item, counts the number of rows on each group.")]
     CanBeUsedAsTheFirstItemCountsTheNumberOfRowsOnEachGroup,
-
 }
 
 public enum SelectorMessage

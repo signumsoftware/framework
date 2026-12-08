@@ -655,20 +655,10 @@ export namespace SearchHelpMessage {
   export const InSql: MessageKey = new MessageKey("SearchHelpMessage", "InSql");
   export const FinallyYouCanStopGroupingBy0InAColumnHeaderAndSelect1: MessageKey = new MessageKey("SearchHelpMessage", "FinallyYouCanStopGroupingBy0InAColumnHeaderAndSelect1");
   export const RestoreDefaultColumns: MessageKey = new MessageKey("SearchHelpMessage", "RestoreDefaultColumns");
-  export const AQueryExpressionCouldBeAnyFieldOfThe: MessageKey = new MessageKey("SearchHelpMessage", "AQueryExpressionCouldBeAnyFieldOfThe");
-  export const Like: MessageKey = new MessageKey("SearchHelpMessage", "Like");
-  export const OrAnyOtherFieldThatYouSeeInThe: MessageKey = new MessageKey("SearchHelpMessage", "OrAnyOtherFieldThatYouSeeInThe");
-  export const WhenYouClick: MessageKey = new MessageKey("SearchHelpMessage", "WhenYouClick");
-  export const IconOrAnyRelatedEntity: MessageKey = new MessageKey("SearchHelpMessage", "IconOrAnyRelatedEntity");
-  export const AQueryExpressionCouldBeAnyColumnOfThe: MessageKey = new MessageKey("SearchHelpMessage", "AQueryExpressionCouldBeAnyColumnOfThe");
-  export const OrAnyOtherFieldThatYouSeeInTheProjectWhenYouClick: MessageKey = new MessageKey("SearchHelpMessage", "OrAnyOtherFieldThatYouSeeInTheProjectWhenYouClick");
-  export const TheOperationThatWillBeUsedToCompareThe: MessageKey = new MessageKey("SearchHelpMessage", "TheOperationThatWillBeUsedToCompareThe");
-  export const WithThe: MessageKey = new MessageKey("SearchHelpMessage", "WithThe");
-  export const EqualsDistinctGreaterThan: MessageKey = new MessageKey("SearchHelpMessage", "EqualsDistinctGreaterThan");
-  export const Etc: MessageKey = new MessageKey("SearchHelpMessage", "Etc");
-  export const TheValueThatWillBeComparedWithThe: MessageKey = new MessageKey("SearchHelpMessage", "TheValueThatWillBeComparedWithThe");
-  export const TypicallyHasTheSameTypeAsTheFieldButSomeOperatorsLike: MessageKey = new MessageKey("SearchHelpMessage", "TypicallyHasTheSameTypeAsTheFieldButSomeOperatorsLike");
-  export const AllowToSelectMultipleValues: MessageKey = new MessageKey("SearchHelpMessage", "AllowToSelectMultipleValues");
+  export const AnyFieldOfThe0Like1AnyOtherFieldYouSeeWhenYouOpenA0WithThe2IconOrAFieldOfARelatedEntity: MessageKey = new MessageKey("SearchHelpMessage", "AnyFieldOfThe0Like1AnyOtherFieldYouSeeWhenYouOpenA0WithThe2IconOrAFieldOfARelatedEntity");
+  export const AnyColumnOfTheQuery0Like1AnyFieldOfThe2YouSeeWhenYouClickThe3IconOrAFieldOfARelatedEntity: MessageKey = new MessageKey("SearchHelpMessage", "AnyColumnOfTheQuery0Like1AnyFieldOfThe2YouSeeWhenYouClickThe3IconOrAFieldOfARelatedEntity");
+  export const TheOperationUsedToCompareThe0WithThe1Like2: MessageKey = new MessageKey("SearchHelpMessage", "TheOperationUsedToCompareThe0WithThe1Like2");
+  export const TheValueThe0IsComparedWithItUsuallyHasTheSameTypeAsTheFieldButSomeOperatorsLike1And2AllowSelectingMultipleValues: MessageKey = new MessageKey("SearchHelpMessage", "TheValueThe0IsComparedWithItUsuallyHasTheSameTypeAsTheFieldButSomeOperatorsLike1And2AllowSelectingMultipleValues");
   export const YouAreEditingAColumnLetMeExplainWhatEachFieldDoes: MessageKey = new MessageKey("SearchHelpMessage", "YouAreEditingAColumnLetMeExplainWhatEachFieldDoes");
   export const CanBeUsedAsTheFirstItemCountsTheNumberOfRowsOnEachGroup: MessageKey = new MessageKey("SearchHelpMessage", "CanBeUsedAsTheFirstItemCountsTheNumberOfRowsOnEachGroup");
 }
