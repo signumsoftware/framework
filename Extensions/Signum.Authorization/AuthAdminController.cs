@@ -118,7 +118,7 @@ public class AuthAdminController : ControllerBase
     {
         //BasicPermission.AdminRules.AssertAuthorized();
 
-        return AuthLogic.GetOrCreateTrivialMergeRole(roles);
+        return AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Union, roles);
     }
 
     private static void CleanChanges(ModelEntity rules)

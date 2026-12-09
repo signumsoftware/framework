@@ -66,7 +66,7 @@ public class OpenIDAuthorizer : ICustomAuthorizer
                 .ToList();
 
             if (roles.Any())
-                return AuthLogic.GetOrCreateTrivialMergeRole(roles);
+                return AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Union, roles);
         }
 
         if (config.DefaultRole != null)

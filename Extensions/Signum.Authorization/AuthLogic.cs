@@ -171,9 +171,6 @@ public static class AuthLogic
         }
     }
 
-    public static Lite<RoleEntity> GetOrCreateTrivialMergeRole(List<Lite<RoleEntity>> roles, Dictionary<string, Lite<RoleEntity>>? newRoles = null) =>
-        GetOrCreateTrivialMergeRole(MergeStrategy.Union, roles, newRoles);
-
     /// <summary>
     /// Returns a role equivalent to the Union (A + B) or Intersection (A ∩ B) of <paramref name="roles"/>, creating a
     /// hidden trivial merge role if necessary. Trivial roles of the same strategy are flattened ((A + B) + C = A + B + C),
@@ -1058,7 +1055,7 @@ public static class AuthLogic
                     {
                         var inheritFrom = GetNonCandidates(r).Distinct().ToList();
 
-                        var newRole = AuthLogic.GetOrCreateTrivialMergeRole(inheritFrom, newRoles);
+                        var newRole = AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Union, inheritFrom, newRoles);
 
                         newRoles[newRole.ToString()!] = newRole;
 

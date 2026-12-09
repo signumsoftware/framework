@@ -73,7 +73,7 @@ public class AzureADAuthorizer : ICustomAuthorizer, IDirectoryInviter
 
                 if (roles.Any())
                 {
-                    var result = AuthLogic.GetOrCreateTrivialMergeRole(roles);
+                    var result = AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Union, roles);
 
                     return result;
                 }
