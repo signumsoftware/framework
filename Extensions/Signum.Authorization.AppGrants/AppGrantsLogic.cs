@@ -15,7 +15,63 @@ public static class AppGrantsLogic
 
     public const string DelegationStartClaim = "DelegationStart";
 
-    public record GrantInfo(Lite<GrantEntity> Grant, Lite<UserEntity> User, Lite<AppEntity> App, FrozenSet<Lite<RoleEntity>> Roles);
+    /// <param name="Scopes">Per scope root type (e.g. projects), the entities the Grant is restricted to (see <see cref="RegisterScope"/>).</param>
+    public record GrantInfo(Lite<GrantEntity> Grant, Lite<UserEntity> User, Lite<AppEntity> App, FrozenSet<Lite<RoleEntity>> Roles, FrozenDictionary<Type, object> Scopes);
+
+    record ScopeRegistration(Type MixinType, Func<MixinEntity, IReadOnlyCollection<Lite<Entity>>> GetList, Func<IEnumerable<Lite<Entity>>, object> ToFrozenSet);
+
+    static readonly Dictionary<Type, ScopeRegistration> scopes = new();
+
+    /// <summary>
+    /// Registers a Host mixin, declared on both <see cref="AppEntity"/> and <see cref="GrantEntity"/>, that restricts the data an App can reach
+    /// to some <typeparamref name="T"/> (e.g. projects). On the App it lists what the App may be granted (empty: anything),
+    /// on the Grant what the user chose (empty: everything the App may be granted).
+    /// Enforce it with a type condition that uses <see cref="CurrentScope{T}"/> in the roles of the Apps.
+    /// </summary>
+    public static void RegisterScope<M, T>(Expression<Func<M, MList<Lite<T>>>> list)
+        where M : MixinEntity
+        where T : Entity
+    {
+        if (!MixinDeclarations.IsDeclared(typeof(AppEntity), typeof(M)) || !MixinDeclarations.IsDeclared(typeof(GrantEntity), typeof(M)))
+            throw new InvalidOperationException($"{typeof(M).Name} should be declared as mixin of both {nameof(AppEntity)} and {nameof(GrantEntity)}");
+
+        var func = list.Compile();
+        scopes.Add(typeof(T), new ScopeRegistration(typeof(M), m => func((M)m).Cast<Lite<Entity>>().ToList(), lites => lites.Cast<Lite<T>>().ToFrozenSet()));
+
+        Validator.PropertyValidator(Expression.Lambda<Func<M, object?>>(list.Body, list.Parameters)).StaticPropertyValidation += (m, pi) =>
+        {
+            if (((M)m).MainEntity is not GrantEntity grant || grant.App == null)
+                return null;
+
+            AppEntity app;
+            using (AuthLogic.Disable())
+                app = grant.App.RetrieveAndRemember();
+
+            var allowed = func(app.Mixin<M>());
+            var notAllowed = allowed.Any() ? func((M)m).Where(l => !allowed.Contains(l)).ToList() : [];
+
+            return notAllowed.Any() ? AppGrantsMessage._0IsNotAllowedForTheApp1.NiceToString(notAllowed.CommaAnd(), app) : null;
+        };
+    }
+
+    /// <summary>
+    /// The <typeparamref name="T"/> the current request may reach, or null if it is not restricted: not acting through an App,
+    /// or neither the Grant nor the App restrict <typeparamref name="T"/>. Uses no database, so it can be used in type conditions:
+    /// <c>p => AppGrantsLogic.CurrentScope&lt;ProjectEntity&gt;() == null || AppGrantsLogic.CurrentScope&lt;ProjectEntity&gt;()!.Contains(p.ToLite())</c>
+    /// Returned as <see cref="IReadOnlyCollection{T}"/> so <c>Contains</c> binds to <see cref="Enumerable.Contains{TSource}(IEnumerable{TSource}, TSource)"/>, which the query provider translates.
+    /// </summary>
+    public static IReadOnlyCollection<Lite<T>>? CurrentScope<T>() where T : Entity =>
+        CurrentGrant?.Scopes.TryGetC(typeof(T)) as IReadOnlyCollection<Lite<T>>;
+
+    static FrozenDictionary<Type, object> GetScopes(GrantEntity grant, AppEntity app) =>
+        scopes.Select(kvp =>
+        {
+            var chosen = kvp.Value.GetList(grant.GetMixin(kvp.Value.MixinType));
+            var list = chosen.Any() ? chosen : kvp.Value.GetList(app.GetMixin(kvp.Value.MixinType));
+            return list.Any() ? KeyValuePair.Create(kvp.Key, kvp.Value.ToFrozenSet(list)) : (KeyValuePair<Type, object>?)null;
+        })
+        .NotNull()
+        .ToFrozenDictionary();
 
     static ResetLazy<FrozenDictionary<string, AppEntity>> AppsByClientId = null!;
 
@@ -75,12 +131,15 @@ public static class AppGrantsLogic
         AppsByClientId = sb.GlobalLazy(() => Database.Query<AppEntity>().ToFrozenDictionaryEx(a => a.ClientId, StringComparer.OrdinalIgnoreCase),
             new InvalidateWith(typeof(AppEntity)));
 
-        ActiveGrants = sb.GlobalLazy(() => Database.Query<GrantEntity>()
-            .Where(g => g.State == GrantState.Active && g.App.Entity.State == AppState.Active)
-            .Select(g => new { Grant = g.ToLite(), g.User, g.App, Roles = g.Roles.ToList() })
-            .ToList()
-            .ToFrozenDictionaryEx(g => g.Grant, g => new GrantInfo(g.Grant, g.User, g.App, g.Roles.ToFrozenSet())),
-            new InvalidateWith(typeof(GrantEntity), typeof(AppEntity)));
+        ActiveGrants = sb.GlobalLazy(() =>
+        {
+            var apps = Database.Query<AppEntity>().Where(a => a.State == AppState.Active).ToDictionary(a => a.ToLite());
+
+            return Database.Query<GrantEntity>()
+                .Where(g => g.State == GrantState.Active && g.App.Entity.State == AppState.Active)
+                .ToList()
+                .ToFrozenDictionaryEx(g => g.ToLite(), g => new GrantInfo(g.ToLite(), g.User, g.App, g.Roles.ToFrozenSet(), GetScopes(g, apps.GetOrThrow(g.App))));
+        }, new InvalidateWith(typeof(GrantEntity), typeof(AppEntity)));
 
         AuthServer.DelegatedLogin = DelegatedLogin;
         AuthTokenServer.ApplyDelegation = ApplyDelegation;

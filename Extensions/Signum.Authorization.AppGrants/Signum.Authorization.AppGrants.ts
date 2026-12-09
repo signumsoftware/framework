@@ -28,6 +28,7 @@ export namespace AppGrantsMessage {
   export const _0HasNoAccessToYourAccountYetGrantItInYourProfileUnderApps: MessageKey = new MessageKey("AppGrantsMessage", "_0HasNoAccessToYourAccountYetGrantItInYourProfileUnderApps");
   export const ThisEndpointIsNotAvailableToApps: MessageKey = new MessageKey("AppGrantsMessage", "ThisEndpointIsNotAvailableToApps");
   export const TheApp0IsSuspended: MessageKey = new MessageKey("AppGrantsMessage", "TheApp0IsSuspended");
+  export const _0IsNotAllowedForTheApp1: MessageKey = new MessageKey("AppGrantsMessage", "_0IsNotAllowedForTheApp1");
 }
 
 export namespace AppGrantsPermission {

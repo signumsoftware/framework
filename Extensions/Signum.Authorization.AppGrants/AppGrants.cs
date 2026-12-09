@@ -143,4 +143,6 @@ public enum AppGrantsMessage
     ThisEndpointIsNotAvailableToApps,
     [Description("The App {0} is suspended")]
     TheApp0IsSuspended,
+    [Description("{0} is not allowed for the App {1}")]
+    _0IsNotAllowedForTheApp1,
 }

@@ -18,7 +18,7 @@ public class AzureADAuthenticationServer
             try
             {
                 var ada = (AzureADAuthorizer)AuthLogic.Authorizer!;
-                var config = ada.GetConfig(adVariant);
+                var config = DevelopmentConfig(request.idToken) ?? ada.GetConfig(adVariant);
                 if (config == null || !config.Enabled)
                     return false;
 
@@ -106,15 +106,44 @@ public class AzureADAuthenticationServer
         return delegation;
     }
 
+    /// <summary>
+    /// Development and tests only: local OpenID issuers playing Entra ID (e.g. a sample App), with the audience (ApplicationID) of their tokens.
+    /// A token whose (not yet validated) <c>iss</c> is one of them is validated with the keys of <c>{issuer}/.well-known/openid-configuration</c>
+    /// instead of Microsoft's, even if no AzureAD configuration is enabled. Never set it in production.
+    /// </summary>
+    public static Dictionary<string /*issuer*/, Guid /*audience*/> DevelopmentIssuers = new();
+
+    static string? DevelopmentIssuer(string jwt)
+    {
+        if (DevelopmentIssuers.Count == 0)
+            return null;
+
+        var iss = new JwtSecurityTokenHandler().ReadJwtToken(jwt).Issuer;
+        return DevelopmentIssuers.ContainsKey(iss) ? iss : null;
+    }
+
+    static AzureADConfigurationEmbedded? DevelopmentConfig(string jwt) =>
+        DevelopmentIssuer(jwt) is { } iss ? new AzureADConfigurationEmbedded
+        {
+            Enabled = true,
+            Type = AzureADType.AzureAD,
+            ApplicationID = DevelopmentIssuers[iss],
+            AutoCreateUsers = false,
+            AutoUpdateUsers = false,
+        } : null;
+
     //https://stackoverflow.com/questions/39866513/how-to-validate-azure-ad-security-token
     public static ClaimsPrincipal ValidateToken(string jwt, AzureADConfigurationEmbedded config, out JwtSecurityToken jwtSecurityToken)
     {
-        string stsDiscoveryEndpoint = config.GetDiscoveryEndpoint();
+        var developmentIssuer = DevelopmentIssuer(jwt);
 
-        var configManager = new ConfigurationManager<OpenIdConnectConfiguration>(stsDiscoveryEndpoint, new OpenIdConnectConfigurationRetriever());
+        string stsDiscoveryEndpoint = developmentIssuer != null ? developmentIssuer.TrimEnd('/') + "/.well-known/openid-configuration" : config.GetDiscoveryEndpoint();
+
+        var configManager = new ConfigurationManager<OpenIdConnectConfiguration>(stsDiscoveryEndpoint, new OpenIdConnectConfigurationRetriever(),
+            new HttpDocumentRetriever { RequireHttps = developmentIssuer == null });
         OpenIdConnectConfiguration c = configManager.GetConfigurationAsync().Result;
 
-        var issuer = config.Type == AzureADType.AzureAD? $"https://login.microsoftonline.com/{config!.DirectoryID}/v2.0" : c.Issuer;
+        var issuer = developmentIssuer ?? (config.Type == AzureADType.AzureAD? $"https://login.microsoftonline.com/{config!.DirectoryID}/v2.0" : c.Issuer);
 
         TokenValidationParameters validationParameters = new TokenValidationParameters
         {
