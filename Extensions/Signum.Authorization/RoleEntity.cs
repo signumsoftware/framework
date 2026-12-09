@@ -64,9 +64,6 @@ public class RoleEntity : Entity
         base.PreSaving(ctx);
     }
 
-    public static string CalculateTrivialMergeName(IEnumerable<Lite<RoleEntity>> roles) =>
-        CalculateTrivialMergeName(MergeStrategy.Union, roles);
-
     public static string CalculateTrivialMergeName(MergeStrategy mergeStrategy, IEnumerable<Lite<RoleEntity>> roles) =>
         CalculateTrivialMergeName(mergeStrategy, roles.Select(a => a.ToString()!));
 

@@ -887,7 +887,7 @@ public static class AuthLogic
             var trivialMerges = trivialMergeRoles.Select(tr =>
             {
                 var oldName = tr.Name;
-                tr.Name = RoleEntity.CalculateTrivialMergeName(tr.InheritsFrom);
+                tr.Name = RoleEntity.CalculateTrivialMergeName(tr.MergeStrategy, tr.InheritsFrom);
                 if (!tr.IsGraphModified)
                     return null;
 
