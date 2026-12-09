@@ -49,11 +49,6 @@ public class RoleEntity : Entity
             {
                 return ValidationMessage._0ShouldBeNull.NiceToString(pi.NiceName());
             }
-
-            if (pi.Name == nameof(MergeStrategy) && MergeStrategy != MergeStrategy.Union)
-            {
-                return ValidationMessage._0ShouldBe1.NiceToString(MergeStrategy.Union.NiceToString());
-            }
         }
 
         return base.PropertyValidation(pi);
@@ -63,15 +58,30 @@ public class RoleEntity : Entity
     {
         if (IsTrivialMerge)
         {
-            Name = CalculateTrivialMergeName(this.InheritsFrom);
+            Name = CalculateTrivialMergeName(this.MergeStrategy, this.InheritsFrom);
         }
 
         base.PreSaving(ctx);
     }
 
-    public static string CalculateTrivialMergeName(IEnumerable<Lite<RoleEntity>> roles)
+    public static string CalculateTrivialMergeName(IEnumerable<Lite<RoleEntity>> roles) =>
+        CalculateTrivialMergeName(MergeStrategy.Union, roles);
+
+    public static string CalculateTrivialMergeName(MergeStrategy mergeStrategy, IEnumerable<Lite<RoleEntity>> roles) =>
+        CalculateTrivialMergeName(mergeStrategy, roles.Select(a => a.ToString()!));
+
+    /// <summary>
+    /// Union: "HASH: A + B", Intersection: "HASH: A ∩ B". Trivial roles may inherit from other trivial roles
+    /// (e.g. an Intersection of a Union), their names are wrapped in parentheses.
+    /// </summary>
+    public static string CalculateTrivialMergeName(MergeStrategy mergeStrategy, IEnumerable<string> roleNames)
     {
-        var name = roles.OrderBy(a => a.ToString()).ToString(" + ");
+        var separator = mergeStrategy == MergeStrategy.Union ? " + " : " ∩ ";
+
+        var name = roleNames
+            .Select(n => n.Contains(" + ") || n.Contains(" ∩ ") ? "(" + n + ")" : n)
+            .Order()
+            .ToString(separator);
 
         return (StringHashEncoder.Codify(name, lowercase: false) + ": " + name).Etc(200);
     }

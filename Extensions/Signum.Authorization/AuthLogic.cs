@@ -171,9 +171,22 @@ public static class AuthLogic
         }
     }
 
-    public static Lite<RoleEntity> GetOrCreateTrivialMergeRole(List<Lite<RoleEntity>> roles, Dictionary<string, Lite<RoleEntity>>? newRoles = null)
+    public static Lite<RoleEntity> GetOrCreateTrivialMergeRole(List<Lite<RoleEntity>> roles, Dictionary<string, Lite<RoleEntity>>? newRoles = null) =>
+        GetOrCreateTrivialMergeRole(MergeStrategy.Union, roles, newRoles);
+
+    /// <summary>
+    /// Returns a role equivalent to the Union (A + B) or Intersection (A ∩ B) of <paramref name="roles"/>, creating a
+    /// hidden trivial merge role if necessary. Trivial roles of the same strategy are flattened ((A + B) + C = A + B + C),
+    /// trivial roles of the other strategy are kept as parents ((A + B) ∩ C).
+    /// Trivial roles are identified by their structure (strategy and parents), not by their name.
+    /// Creating a role invalidates the rule caches of all the servers: avoid calling it per request.
+    /// </summary>
+    public static Lite<RoleEntity> GetOrCreateTrivialMergeRole(MergeStrategy mergeStrategy, List<Lite<RoleEntity>> roles, Dictionary<string, Lite<RoleEntity>>? newRoles = null)
     {
         roles = roles.Distinct().ToList();
+
+        if (roles.Count == 0)
+            throw new ArgumentException("At least one role is required", nameof(roles));
 
         if (roles.Count == 1)
             return roles.SingleEx();
@@ -181,16 +194,21 @@ public static class AuthLogic
         var flatRoles = roles
             .Select(a => RolesByLite.Value.TryGetC(a) ?? a.EntityOrNull ?? a.Retrieve())
             .ToList()
-            .SelectMany(a => a.IsTrivialMerge ? a.InheritsFrom.ToArray() : new[] { a.ToLite() })
+            .SelectMany(a => a.IsTrivialMerge && a.MergeStrategy == mergeStrategy ? a.InheritsFrom.ToArray() : new[] { a.ToLite() })
             .Distinct()
             .ToList();
 
         if (flatRoles.Count == 1)
             return flatRoles.SingleEx();
 
-        var newName = RoleEntity.CalculateTrivialMergeName(flatRoles);
+        var newName = RoleEntity.CalculateTrivialMergeName(mergeStrategy, flatRoles);
 
-        var db = rolesByName.Value.TryGetC(newName) ??
+        var flatSet = flatRoles.ToHashSet();
+
+        var db = RolesByLite.Value.Values
+            .Where(r => r.IsTrivialMerge && r.MergeStrategy == mergeStrategy && r.InheritsFrom.Count == flatSet.Count && r.InheritsFrom.All(flatSet.Contains))
+            .Select(r => r.ToLite())
+            .FirstOrDefault() ??
             newRoles?.TryGetC(newName);
 
         if (db != null)
@@ -199,22 +217,71 @@ public static class AuthLogic
         using (AuthLogic.Disable())
         using (OperationLogic.AllowSave<RoleEntity>())
         {
-            // rolesByName is only invalidated after the transaction commits, so a merge role
+            // RolesByLite is only invalidated after the transaction commits, so a merge role
             // created earlier in the same transaction is not in the cache yet.
-            var inDb = Database.Query<RoleEntity>().Where(r => r.Name == newName).Select(r => r.ToLite()).SingleOrDefaultEx();
+            var inDb = Database.Query<RoleEntity>()
+                .Where(r => r.IsTrivialMerge && r.MergeStrategy == mergeStrategy && r.InheritsFrom.Count == flatSet.Count && r.InheritsFrom.All(i => flatRoles.Contains(i)))
+                .Select(r => r.ToLite())
+                .FirstOrDefault();
+
             if (inDb != null)
                 return inDb;
 
             var result = new RoleEntity
             {
                 Name = newName,
-                MergeStrategy = MergeStrategy.Union,
+                MergeStrategy = mergeStrategy,
                 Description = null,
                 IsTrivialMerge = true,
                 InheritsFrom = flatRoles.ToMList()
             }.Save();
 
             return result.ToLite();
+        }
+    }
+
+    /// <summary>
+    /// Trivial merge roles are named after their parents, so renaming a role renames the trivial roles that
+    /// inherit from it, transitively.
+    /// </summary>
+    static void RenameTrivialMergeDependants(Lite<RoleEntity> role, string newName)
+    {
+        var dependants = Database.Query<RoleEntity>().Where(a => a.IsTrivialMerge && a.InheritsFrom.Contains(role)).ToList();
+
+        foreach (var item in dependants)
+        {
+            var itemName = RoleEntity.CalculateTrivialMergeName(item.MergeStrategy, item.InheritsFrom.Select(r => r.Is(role) ? newName : r.ToString()!));
+
+            item.InDB().UnsafeUpdate(a => a.Name, a => itemName);
+
+            RenameTrivialMergeDependants(item.ToLite(), itemName);
+        }
+    }
+
+    /// <summary>
+    /// Before deleting <paramref name="oldRole"/>, replaces it in the trivial merge roles that inherit from it (transitively),
+    /// moving their users. Removing a parent from a Union only narrows it, but removing one from an Intersection would
+    /// widen it, so those are replaced by <paramref name="fallbackRole"/> instead.
+    /// </summary>
+    static void ReplaceInTrivialMerges(Lite<RoleEntity> oldRole, Lite<RoleEntity>? newRole, Func<Lite<RoleEntity>> fallbackRole)
+    {
+        foreach (var tm in Database.Query<RoleEntity>().Where(a => a.IsTrivialMerge && a.InheritsFrom.Contains(oldRole)).ToList())
+        {
+            var parents = tm.InheritsFrom.Select(r => r.Is(oldRole) ? newRole : r).NotNull().ToList();
+
+            var alternative = parents.IsEmpty() || newRole == null && tm.MergeStrategy == MergeStrategy.Intersection ? fallbackRole() :
+                GetOrCreateTrivialMergeRole(tm.MergeStrategy, parents);
+
+            ReplaceInTrivialMerges(tm.ToLite(), alternative, fallbackRole);
+
+            if (Database.Query<UserEntity>().Where(u => u.Role.Is(tm)).Any())
+            {
+                var updated = Database.Query<UserEntity>().Where(u => u.Role.Is(tm)).UnsafeUpdate(a => a.Role, a => alternative);
+                Console.WriteLine($"Moved {updated} users from role {tm} to {alternative}");
+            }
+
+            tm.Delete();
+            Console.WriteLine("Deleted:" + tm.ToString());
         }
     }
 
@@ -243,7 +310,8 @@ public static class AuthLogic
 
                 var dic = allRoles.ToDictionary(a => a.ToLite());
 
-                var problems2 = allRoles.SelectMany(r => r.InheritsFrom.Where(inh => roleToTrivialMerge.GetOrThrow(inh)).Select(inh => new { r, inh })).ToList();
+                // Only trivial merge roles may inherit from trivial merge roles (e.g. an Intersection of a Union).
+                var problems2 = allRoles.Where(r => !r.IsTrivialMerge).SelectMany(r => r.InheritsFrom.Where(inh => roleToTrivialMerge.GetOrThrow(inh)).Select(inh => new { r, inh })).ToList();
                 if (problems2.Any())
                     throw new ApplicationException(
                         problems2.GroupBy(a => a.r, a => a.inh)
@@ -251,29 +319,12 @@ public static class AuthLogic
                         .ToString("\n"));
             }
 
-            if (!role.IsTrivialMerge)
-            {
-                var trivialDependant = Database.Query<RoleEntity>().Where(a => a.IsTrivialMerge && a.InheritsFrom.Contains(role.ToLite())).ToList();
-
-                if (trivialDependant.Any())
-                {
-                    if (role.Name != role.InDB(a => a.Name))
-                    {
-                        foreach (var item in trivialDependant)
-                        {
-                            var replaced = item.InheritsFrom.Select(r => r.Is(role) ? role.ToLite() : r);
-
-                            var newName = RoleEntity.CalculateTrivialMergeName(replaced);
-
-                            item.InDB().UnsafeUpdate(a => a.Name, a => newName);
-                        }
-                    }
-                }
-            }
+            if (!role.IsTrivialMerge && role.Name != role.InDB(a => a.Name))
+                RenameTrivialMergeDependants(role.ToLite(), role.Name);
         }
         else
         {
-            if (role.InheritsFrom.Any())
+            if (role.InheritsFrom.Any() && !role.IsTrivialMerge)
             {
                 using (new EntityCache(EntityCacheType.ForceNew))
                 {
@@ -739,19 +790,9 @@ public static class AuthLogic
                             Console.WriteLine($"Moved {updated} users from role {role} to {alternative}");
                         }
 
-                        foreach (var tm in Database.Query<RoleEntity>().Where(a=>a.IsTrivialMerge && a.InheritsFrom.Contains(role.ToLite())))
-                        {
-                            var alternative = AuthLogic.GetOrCreateTrivialMergeRole(tm.InheritsFrom.Where(a => !a.Is(role)).ToList());
-
-                            if (Database.Query<UserEntity>().Where(u => u.Role.Is(tm)).Any())
-                            {
-                                var updated = Database.Query<UserEntity>().Where(u => u.Role.Is(tm)).UnsafeUpdate(a => a.Role, a => alternative);
-                                Console.WriteLine($"Moved {updated} users from role {tm} to {alternative}");
-                            }
-
-                            tm.Delete();
-                            Console.WriteLine("Deleted:" + tm.ToString());
-                        }
+                        ReplaceInTrivialMerges(role.ToLite(), null, () =>
+                            Database.Query<RoleEntity>().Where(a => !a.IsTrivialMerge && a.MergeStrategy == MergeStrategy.Union && a.InheritsFrom.Count == 0 && !a.Is(role)).Select(a => a.ToLite()).FirstOrDefault() /*Min User*/ ??
+                            throw new InvalidOperationException($"Unable to find alternative role to move the users of the trivial merge roles of {role} to"));
 
                         Database.MListQuery((RoleEntity e) => e.InheritsFrom).Where(r => r.Element.Is(role)).UnsafeDeleteMList();
                         role.Delete();
