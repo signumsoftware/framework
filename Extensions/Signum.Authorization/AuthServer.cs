@@ -430,9 +430,24 @@ Consider calling ReflectionServer.RegisterLike(typeof({type.Name}), ()=> yourCon
         AuthServer.UserPreLogin?.Invoke(ac, user);
     }
 
-    public static void AddUserSession(ActionContext ac, UserEntity user)
+    /// <summary>
+    /// Called when an identity provider issued the login token to another application (<c>clientId</c>) acting on behalf of the user,
+    /// e.g. a CLI or an MCP client. Returns the delegation (e.g. an App Grant) that restricts the session, or null if that application is not allowed.
+    /// </summary>
+    public static Func<string /*clientId*/, UserEntity, Lite<Entity>?>? DelegatedLogin;
+
+    /// <param name="delegation">Restricts the session and the token created from it, see <see cref="AuthTokenServer.DelegationClaim"/>.</param>
+    public static void AddUserSession(ActionContext ac, UserEntity user, Lite<Entity>? delegation = null)
     {
-        UserHolder.Current = new UserWithClaims(user);
+        var userWithClaims = new UserWithClaims(user);
+
+        if (delegation != null)
+        {
+            userWithClaims.Claims[AuthTokenServer.DelegationClaim] = delegation;
+            (AuthTokenServer.ApplyDelegation ?? throw new InvalidOperationException("Delegated tokens are not supported"))(userWithClaims, delegation, null);
+        }
+
+        UserHolder.Current = userWithClaims;
 
         AuthServer.UserLogged?.Invoke(ac, user);
     }

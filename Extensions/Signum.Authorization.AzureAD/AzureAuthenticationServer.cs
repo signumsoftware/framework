@@ -60,8 +60,10 @@ public class AzureADAuthenticationServer
                 if (user.State == UserState.Deactivated)
                     return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.User0IsDeactivated.NiceToString(user)) : false;
 
+                var delegation = GetDelegation(principal, config, user);
+
                 AuthServer.OnUserPreLogin(ac, user);
-                AuthServer.AddUserSession(ac, user);
+                AuthServer.AddUserSession(ac, user, delegation);
                 return true;
             }
             catch (Exception ex)
@@ -76,6 +78,33 @@ public class AzureADAuthenticationServer
     }
 
     public static Func<IEnumerable<string>>? ExtraValidAudiences;
+
+    /// <summary>
+    /// An access token for this application's API may have been issued to another application (azp / appid), e.g. a CLI or an MCP client
+    /// acting on behalf of the user. Such logins are restricted by <see cref="AuthServer.DelegatedLogin"/> (e.g. an App Grant),
+    /// and rejected if no delegation is found, unless the application is one of the <see cref="ExtraValidAudiences"/>
+    /// or this is set to true (full rights for any application, the behaviour before).
+    /// </summary>
+    public static bool AllowFullLoginFromOtherApplications = false;
+
+    static Lite<Entity>? GetDelegation(ClaimsPrincipal principal, AzureADConfigurationEmbedded config, UserEntity user)
+    {
+        var clientId = principal.FindFirst("azp")?.Value ?? principal.FindFirst("appid")?.Value;
+
+        if (clientId == null || clientId.Equals(config.ApplicationID.ToString(), StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        // Applications explicitly trusted as audiences keep logging in with full rights
+        if (ExtraValidAudiences?.Invoke().Contains(clientId, StringComparer.OrdinalIgnoreCase) == true)
+            return null;
+
+        var delegation = AuthServer.DelegatedLogin?.Invoke(clientId, user);
+
+        if (delegation == null && !AllowFullLoginFromOtherApplications)
+            throw new InvalidOperationException($"Tokens issued to the application {clientId} are not accepted");
+
+        return delegation;
+    }
 
     //https://stackoverflow.com/questions/39866513/how-to-validate-azure-ad-security-token
     public static ClaimsPrincipal ValidateToken(string jwt, AzureADConfigurationEmbedded config, out JwtSecurityToken jwtSecurityToken)
