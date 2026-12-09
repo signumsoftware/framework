@@ -73,7 +73,7 @@ public static class AppOperation
 /// One user's agreement that an App may act on their behalf with a subset of the App's roles (all the mandatory ones included).
 /// The user can also be a bot user (a <see cref="UserEntity"/> for the App itself, created by an administrator).
 /// </summary>
-[EntityKind(EntityKind.Main, EntityData.Transactional)]
+[EntityKind(EntityKind.Main, EntityData.Master)]
 public class GrantEntity : Entity
 {
     public Lite<UserEntity> User { get; set; }
