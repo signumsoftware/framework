@@ -31,7 +31,8 @@ public class AzureADAuthenticationServer
                     _ => throw new UnexpectedValueException($"Unexpected AzureADType {config.Type}")
                 };
 
-                UserEntity? user = Database.Query<UserEntity>().SingleOrDefault(a => a.ExternalId == ctx.ExternalId);
+                // Without ExternalId (no oid claim) it would match every user without one
+                UserEntity? user = ctx.ExternalId == null ? null : Database.Query<UserEntity>().SingleOrDefault(a => a.ExternalId == ctx.ExternalId);
 
                 if (user == null)
                 {

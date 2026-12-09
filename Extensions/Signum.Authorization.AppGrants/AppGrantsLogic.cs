@@ -16,11 +16,10 @@ public static class AppGrantsLogic
     public const string DelegationStartClaim = "DelegationStart";
 
     /// <param name="Scopes">Per scope root type (e.g. projects), the entities the Grant is restricted to (see <see cref="RegisterScope"/>).</param>
-    public record GrantInfo(Lite<GrantEntity> Grant, Lite<UserEntity> User, Lite<AppEntity> App, FrozenSet<Lite<RoleEntity>> Roles, FrozenDictionary<Type, object> Scopes);
+    public record GrantInfo(Lite<GrantEntity> Grant, Lite<UserEntity> User, Lite<AppEntity> App, FrozenSet<Lite<RoleEntity>> Roles, FrozenDictionary<Type, IReadOnlyCollection<Lite<Entity>>> Scopes);
 
-    record ScopeRegistration(Type MixinType, Func<MixinEntity, IReadOnlyCollection<Lite<Entity>>> GetList, Func<IEnumerable<Lite<Entity>>, object> ToFrozenSet);
-
-    static readonly Dictionary<Type, ScopeRegistration> scopes = new();
+    /// <summary>Per scope root type, the list of the registered mixin of an App or a Grant.</summary>
+    static readonly Dictionary<Type, Func<ModifiableEntity, IEnumerable<Lite<Entity>>>> scopes = new();
 
     /// <summary>
     /// Registers a Host mixin, declared on both <see cref="AppEntity"/> and <see cref="GrantEntity"/>, that restricts the data an App can reach
@@ -36,7 +35,7 @@ public static class AppGrantsLogic
             throw new InvalidOperationException($"{typeof(M).Name} should be declared as mixin of both {nameof(AppEntity)} and {nameof(GrantEntity)}");
 
         var func = list.Compile();
-        scopes.Add(typeof(T), new ScopeRegistration(typeof(M), m => func((M)m).Cast<Lite<Entity>>().ToList(), lites => lites.Cast<Lite<T>>().ToFrozenSet()));
+        scopes.Add(typeof(T), e => func(e.Mixin<M>()));
 
         Validator.PropertyValidator(Expression.Lambda<Func<M, object?>>(list.Body, list.Parameters)).StaticPropertyValidation += (m, pi) =>
         {
@@ -60,15 +59,15 @@ public static class AppGrantsLogic
     /// <c>p => AppGrantsLogic.CurrentScope&lt;ProjectEntity&gt;() == null || AppGrantsLogic.CurrentScope&lt;ProjectEntity&gt;()!.Contains(p.ToLite())</c>
     /// Returned as <see cref="IReadOnlyCollection{T}"/> so <c>Contains</c> binds to <see cref="Enumerable.Contains{TSource}(IEnumerable{TSource}, TSource)"/>, which the query provider translates.
     /// </summary>
-    public static IReadOnlyCollection<Lite<T>>? CurrentScope<T>() where T : Entity =>
-        CurrentGrant?.Scopes.TryGetC(typeof(T)) as IReadOnlyCollection<Lite<T>>;
+    public static IReadOnlyCollection<Lite<Entity>>? CurrentScope<T>() where T : Entity =>
+        CurrentGrant?.Scopes.TryGetC(typeof(T));
 
-    static FrozenDictionary<Type, object> GetScopes(GrantEntity grant, AppEntity app) =>
+    static FrozenDictionary<Type, IReadOnlyCollection<Lite<Entity>>> GetScopes(GrantEntity grant, AppEntity app) =>
         scopes.Select(kvp =>
         {
-            var chosen = kvp.Value.GetList(grant.GetMixin(kvp.Value.MixinType));
-            var list = chosen.Any() ? chosen : kvp.Value.GetList(app.GetMixin(kvp.Value.MixinType));
-            return list.Any() ? KeyValuePair.Create(kvp.Key, kvp.Value.ToFrozenSet(list)) : (KeyValuePair<Type, object>?)null;
+            var chosen = kvp.Value(grant).ToFrozenSet();
+            var scope = chosen.Any() ? chosen : kvp.Value(app).ToFrozenSet();
+            return scope.Any() ? KeyValuePair.Create(kvp.Key, (IReadOnlyCollection<Lite<Entity>>)scope) : (KeyValuePair<Type, IReadOnlyCollection<Lite<Entity>>>?)null;
         })
         .NotNull()
         .ToFrozenDictionary();
@@ -80,7 +79,7 @@ public static class AppGrantsLogic
 
     /// <summary>The Grant of the current request, or null if the user is not acting through an App.</summary>
     public static GrantInfo? CurrentGrant =>
-        UserHolder.Current?.GetClaim(AuthTokenServer.DelegationClaim) is Lite<GrantEntity> grant ? ActiveGrants.Value.TryGetC(grant) : null;
+        GrantEntity.Current is { } grant ? ActiveGrants.Value.TryGetC(grant) : null;
 
     public static void Start(SchemaBuilder sb)
     {
@@ -120,7 +119,7 @@ public static class AppGrantsLogic
         if (MixinDeclarations.IsDeclared(typeof(OperationLogEntity), typeof(OperationLogGrantMixin)))
             OperationLogic.SurroundOperation += (operation, log, entity, args) =>
             {
-                if (UserHolder.Current?.GetClaim(AuthTokenServer.DelegationClaim) is Lite<GrantEntity> grant)
+                if (GrantEntity.Current is { } grant)
                     log.Mixin<OperationLogGrantMixin>().Grant = grant;
 
                 return null;

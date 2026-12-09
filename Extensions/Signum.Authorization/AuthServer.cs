@@ -436,16 +436,14 @@ Consider calling ReflectionServer.RegisterLike(typeof({type.Name}), ()=> yourCon
     /// </summary>
     public static Func<string /*clientId*/, UserEntity, Lite<Entity>?>? DelegatedLogin;
 
-    /// <param name="delegation">Restricts the session and the token created from it, see <see cref="AuthTokenServer.DelegationClaim"/>.</param>
+    /// <param name="delegation">Restricts the token created from this session (see <see cref="AuthTokenServer.DelegationClaim"/>).
+    /// The login request itself runs with the user's role, like any login: it only returns the user and the token.</param>
     public static void AddUserSession(ActionContext ac, UserEntity user, Lite<Entity>? delegation = null)
     {
         var userWithClaims = new UserWithClaims(user);
 
         if (delegation != null)
-        {
             userWithClaims.Claims[AuthTokenServer.DelegationClaim] = delegation;
-            (AuthTokenServer.ApplyDelegation ?? throw new InvalidOperationException("Delegated tokens are not supported"))(userWithClaims, delegation, null);
-        }
 
         UserHolder.Current = userWithClaims;
 

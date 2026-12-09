@@ -1,3 +1,4 @@
+using Signum.Authorization.AuthToken;
 using Signum.Authorization.Rules;
 
 namespace Signum.Authorization.AppGrants;
@@ -88,6 +89,9 @@ public class GrantEntity : Entity
     public DateTime CreationDate { get; set; } = Clock.Now;
 
     public DateTime? LastLogin { get; set; }
+
+    /// <summary>The Grant the current request acts through, or null if the user is not acting through an App.</summary>
+    public static Lite<GrantEntity>? Current => UserHolder.Current?.GetClaim(AuthTokenServer.DelegationClaim) as Lite<GrantEntity>;
 
     [AutoExpressionField]
     public override string ToString() => As.Expression(() => App + " → " + User);
