@@ -26,22 +26,31 @@ export default function App(p: { ctx: TypeContext<AppEntity> }): React.JSX.Eleme
     <div>
       <AutoLine ctx={ctx.subCtx(a => a.name)} />
       <AutoLine ctx={ctx.subCtx(a => a.description)} />
-      <AutoLine ctx={ctx.subCtx(a => a.clientId)} />
-      <AutoLine ctx={ctx.subCtx(a => a.clientType)} onChange={forceUpdate} />
-      <MultiValueLine ctx={ctx.subCtx(a => a.redirectUrls)} />
-      {ctx.value.clientType == "Confidential" &&
-        <EntityTable ctx={ctx.subCtx(a => a.clientSecrets)} create={false}
-          columns={[
-            { property: s => s.description },
-            { property: s => s.creationDate, template: sctx => <AutoLine ctx={sctx.subCtx(s => s.creationDate, { readOnly: true })} /> },
-            { property: s => s.expiresAt },
-          ]}
-          extraButtons={() => ctx.value.isNew ? [] : [
-            <button key="generate" type="button" className="btn btn-sm btn-tertiary sf-generate-secret" onClick={generateSecret}>
-              {AppGrantsMessage.GenerateSecret.niceToString()}
-            </button>]} />}
-      <AutoLine ctx={ctx.subCtx(a => a.skipConsent)} />
       <AutoLine ctx={ctx.subCtx(a => a.state)} readOnly />
+
+      <fieldset className="mt-3">
+        <legend className="lead">{AppGrantsMessage.OAuthClient.niceToString()}</legend>
+        <AutoLine ctx={ctx.subCtx(a => a.clientId)} />
+        <AutoLine ctx={ctx.subCtx(a => a.clientType)} onChange={forceUpdate} />
+        <MultiValueLine ctx={ctx.subCtx(a => a.redirectUrls)} />
+        {ctx.value.clientType == "Confidential" &&
+          <EntityTable ctx={ctx.subCtx(a => a.clientSecrets)} create={false}
+            columns={[
+              { property: s => s.description },
+              { property: s => s.creationDate, template: sctx => <AutoLine ctx={sctx.subCtx(s => s.creationDate, { readOnly: true })} /> },
+              { property: s => s.expiresAt },
+            ]}
+            extraButtons={() => ctx.value.isNew ? [] : [
+              <button key="generate" type="button" className="btn btn-sm btn-tertiary sf-generate-secret" onClick={generateSecret}>
+                {AppGrantsMessage.GenerateSecret.niceToString()}
+              </button>]} />}
+      </fieldset>
+
+      <fieldset className="mt-3">
+        <legend className="lead">{AppGrantsMessage.Access.niceToString()}</legend>
+        <AutoLine ctx={ctx.subCtx(a => a.skipConsent)} />
+      </fieldset>
+
       {!ctx.value.isNew && <SearchValueLine ctx={ctx} findOptions={GrantEntity.findOptions(token => ({
         filterOptions: [token(g => g.entity.app).filter("EqualTo", ctx.value)]
       }))} />}

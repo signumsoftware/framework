@@ -192,6 +192,10 @@ public enum AppGrantsMessage
     Deny,
     [Description("Generate secret")]
     GenerateSecret,
+    [Description("OAuth client")]
+    OAuthClient,
+    [Description("Access")]
+    Access,
     [Description("Copy this secret now, it will not be shown again:")]
     CopyThisSecretNowItWillNotBeShownAgain,
 }

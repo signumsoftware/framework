@@ -46,6 +46,8 @@ export namespace AppGrantsMessage {
   export const Allow: MessageKey = new MessageKey("AppGrantsMessage", "Allow");
   export const Deny: MessageKey = new MessageKey("AppGrantsMessage", "Deny");
   export const GenerateSecret: MessageKey = new MessageKey("AppGrantsMessage", "GenerateSecret");
+  export const OAuthClient: MessageKey = new MessageKey("AppGrantsMessage", "OAuthClient");
+  export const Access: MessageKey = new MessageKey("AppGrantsMessage", "Access");
   export const CopyThisSecretNowItWillNotBeShownAgain: MessageKey = new MessageKey("AppGrantsMessage", "CopyThisSecretNowItWillNotBeShownAgain");
 }
 
