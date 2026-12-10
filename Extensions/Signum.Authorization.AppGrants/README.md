@@ -84,6 +84,9 @@ sequenceDiagram
 | 8 | `AppGrantsServer.ApplyTokenResponse` puts the Signum token in the response |
 | 9 | `AuthTokenServer.ValidateDelegatedRequest`: Grant still active, allowed endpoint |
 
+- **Change access:** the App sends `prompt=consent`, and the consent page shows the existing Grant to edit instead of continuing silently.
+- **Disconnect:** the App revokes its refresh token at `POST /api/connect/revoke` (RFC 7009); `AppGrantsServer.HandleRevocationRequest` revokes the Grant, so the next connection asks for consent again.
+
 ## Setup
 
 - `AppGrantsLogic.Start(sb, (grant, app) => new MyGrantInfo(grant, app))` and `AppGrantsLogic.RegisterUserTypeCondition(sb, condition)`.

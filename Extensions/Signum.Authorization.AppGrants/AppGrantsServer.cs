@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Abstractions;
 using OpenIddict.Server;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 using static OpenIddict.Server.OpenIddictServerEvents;
@@ -67,7 +68,8 @@ public static class AppGrantsServer
         services.AddOpenIddict().AddServer(options =>
         {
             options.SetAuthorizationEndpointUris("api/connect/authorize")
-                .SetTokenEndpointUris("api/connect/token");
+                .SetTokenEndpointUris("api/connect/token")
+                .SetRevocationEndpointUris("api/connect/revoke");
 
             options.AllowAuthorizationCodeFlow()
                 .RequireProofKeyForCodeExchange()
@@ -93,6 +95,8 @@ public static class AppGrantsServer
             options.EnableDegradedMode();
             options.AddEventHandler<ValidateAuthorizationRequestContext>(b => b.UseInlineHandler(ValidateAuthorizationRequest));
             options.AddEventHandler<ValidateTokenRequestContext>(b => b.UseInlineHandler(ValidateTokenRequest));
+            options.AddEventHandler<ValidateRevocationRequestContext>(b => b.UseInlineHandler(ValidateRevocationRequest));
+            options.AddEventHandler<HandleRevocationRequestContext>(b => b.UseInlineHandler(HandleRevocationRequest));
             options.AddEventHandler<ApplyTokenResponseContext>(b => b.UseInlineHandler(ApplyTokenResponse));
 
             var aspNetCore = options.UseAspNetCore()
@@ -117,15 +121,46 @@ public static class AppGrantsServer
 
     static ValueTask ValidateTokenRequest(ValidateTokenRequestContext context)
     {
-        var app = AppGrantsLogic.GetActiveApp(context.ClientId);
-        if (app == null)
-            context.Reject(Errors.InvalidClient, "Unknown or suspended client_id");
-        else if (app.ClientType == AppClientType.Confidential && !AppGrantsLogic.VerifySecret(app, context.Request.ClientSecret))
-            context.Reject(Errors.InvalidClient, "Invalid client_secret");
-        else if (app.ClientType == AppClientType.Public && context.Request.ClientSecret != null)
-            context.Reject(Errors.InvalidClient, "Public clients have no client_secret");
+        if (ValidateClient(context.Request.ClientId, context.Request.ClientSecret) is string error)
+            context.Reject(Errors.InvalidClient, error);
 
         return default;
+    }
+
+    static ValueTask ValidateRevocationRequest(ValidateRevocationRequestContext context)
+    {
+        if (ValidateClient(context.Request.ClientId, context.Request.ClientSecret) is string error)
+            context.Reject(Errors.InvalidClient, error);
+
+        return default;
+    }
+
+    /// <summary>
+    /// Revoking a refresh token (RFC 7009), e.g. when the user disconnects in the App, revokes the whole Grant: the App's tokens stop
+    /// working and the next connection asks for consent again. Unknown or invalid tokens are ignored, as the RFC requires.
+    /// </summary>
+    static ValueTask HandleRevocationRequest(HandleRevocationRequestContext context)
+    {
+        if (context.GenericTokenPrincipal?.GetClaim(GrantClaim) is string grantId && context.Request.ClientId is string clientId)
+            AppGrantsLogic.RevokeGrant(Lite.Create<GrantEntity>(PrimaryKey.Parse(grantId, typeof(GrantEntity))), clientId);
+
+        return default;
+    }
+
+    /// <summary>Confidential Apps must send one of their secrets, public ones none.</summary>
+    static string? ValidateClient(string? clientId, string? clientSecret)
+    {
+        var app = AppGrantsLogic.GetActiveApp(clientId);
+        if (app == null)
+            return "Unknown or suspended client_id";
+
+        if (app.ClientType == AppClientType.Confidential && !AppGrantsLogic.VerifySecret(app, clientSecret))
+            return "Invalid client_secret";
+
+        if (app.ClientType == AppClientType.Public && clientSecret != null)
+            return "Public clients have no client_secret";
+
+        return null;
     }
 
     /// <summary>The access token is the delegated Signum token created by the token endpoint, not OpenIddict's.</summary>

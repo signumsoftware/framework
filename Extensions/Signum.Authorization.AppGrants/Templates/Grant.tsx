@@ -17,7 +17,7 @@ export default function Grant(p: { ctx: TypeContext<GrantEntity>, consent?: bool
     <div>
       <EntityLine ctx={ctx.subCtx(g => g.app)} readOnly helpText={app?.description} />
       <EntityLine ctx={ctx.subCtx(g => g.user)} readOnly={!ctx.value.isNew || isConsent} />
-      {!ctx.value.isNew && <>
+      {!ctx.value.isNew && !isConsent && <>
         <AutoLine ctx={ctx.subCtx(g => g.state)} readOnly />
         <AutoLine ctx={ctx.subCtx(g => g.creationDate)} readOnly />
         <AutoLine ctx={ctx.subCtx(g => g.lastLogin)} readOnly />

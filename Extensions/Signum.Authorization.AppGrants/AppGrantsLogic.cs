@@ -181,6 +181,23 @@ public static class AppGrantsLogic
     public static TimeSpan AuthorizationCodeLifetime = TimeSpan.FromMinutes(5);
 
     /// <summary>
+    /// Revokes the Grant on behalf of its App (OAuth token revocation), as its user, so the operation log records who.
+    /// Ignored if it is not active or belongs to another App.
+    /// </summary>
+    public static void RevokeGrant(Lite<GrantEntity> grantLite, string clientId)
+    {
+        using (AuthLogic.Disable())
+        {
+            var grant = grantLite.Retrieve();
+            if (grant.State != GrantState.Active || !string.Equals(grant.App.InDB(a => a.ClientId), clientId, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            using (UserHolder.UserSession(new UserWithClaims(grant.User.Retrieve())))
+                grant.Execute(GrantOperation.Revoke);
+        }
+    }
+
+    /// <summary>
     /// Records that an authorization code was exchanged. False if it already was: a code works only once (RFC 6749 §4.1.2),
     /// on any server thanks to the unique index.
     /// </summary>

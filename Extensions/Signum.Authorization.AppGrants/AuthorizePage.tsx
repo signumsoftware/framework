@@ -3,6 +3,7 @@ import * as AppContext from '@framework/AppContext'
 import { QueryString } from '@framework/QueryString'
 import { useAPI } from '@framework/Hooks'
 import { Operations } from '@framework/Operations'
+import { Navigator } from '@framework/Navigator'
 import { RenderEntity, TypeContext } from '@framework/Lines'
 import { getToString } from '@framework/Signum.Entities'
 import { AuthClient } from '../Signum.Authorization/AuthClient'
@@ -31,8 +32,12 @@ export default function AuthorizePage(): React.JSX.Element {
     if (!info)
       return;
 
-    if (info.grant && query.prompt != "consent") {
-      submit("allow", info.grant.id);
+    if (info.grant) {
+      // The user already allowed this App: continue silently, unless the App asks to review it (prompt=consent), e.g. "Change access"
+      if (query.prompt != "consent")
+        submit("allow", info.grant.id);
+      else
+        Navigator.API.fetchEntityPack(info.grant).then(pack => setGrant(pack.entity));
       return;
     }
 
