@@ -82,7 +82,7 @@ sequenceDiagram
 | 6 | OpenIddict checks PKCE, redirect URL and client; `ValidateTokenRequest`: client type and secret |
 | 7 | `AppGrantsController.Token`, `AppGrantsLogic.MarkCodeAsUsed`, `AppGrantsLogic.ApplyDelegation` |
 | 8 | `AppGrantsServer.ApplyTokenResponse` puts the Signum token in the response |
-| 9 | `AuthTokenServer.ValidateDelegatedRequest`: Grant still active, allowed endpoint |
+| 9 | `AuthTokenServer.ValidateDelegatedRequest`: Grant still active, not a denied endpoint (`AppGrantsServer.DeniedActions`: setting the password) |
 
 - **Change access:** the App sends `prompt=consent`, and the consent page shows the existing Grant to edit instead of continuing silently.
 - **Disconnect:** the App revokes its refresh token at `POST /api/connect/revoke` (RFC 7009); `AppGrantsServer.HandleRevocationRequest` revokes the Grant, so the next connection asks for consent again.

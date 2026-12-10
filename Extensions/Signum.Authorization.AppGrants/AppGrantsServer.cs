@@ -16,24 +16,23 @@ using Signum.Authorization.AuthToken;
 
 namespace Signum.Authorization.AppGrants;
 
-/// <summary>Marks a Host controller or action that Apps may call (besides Signum's generic entity, query, operation and reflection API).</summary>
+/// <summary>Marks a Host controller or action that Apps may not call. See <see cref="AppGrantsServer.DeniedActions"/>.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class AppGrantsAllowedAttribute : Attribute
+public sealed class AppGrantsDeniedAttribute : Attribute
 {
 }
 
 public static class AppGrantsServer
 {
     /// <summary>
-    /// The controllers Apps may call. Everything else is rejected for delegated tokens: login, password, token and
-    /// user management endpoints, and Host controllers that are not marked with <see cref="AppGrantsAllowedAttribute"/>.
+    /// Actions Apps may not call. Everything else is governed by the role, which for an App is the intersection with the
+    /// App's (or Grant's) role, and re-login keeps the delegation. What is left is what would give the App a credential with
+    /// the user's FULL rights, that outlives the Grant: here, setting a password (no old one is asked when the user has
+    /// none, e.g. Entra users). Hosts add theirs here or with <see cref="AppGrantsDeniedAttribute"/>.
     /// </summary>
-    public static HashSet<Type> AllowedControllers = new()
+    public static HashSet<MethodInfo> DeniedActions = new()
     {
-        typeof(EntitiesController),
-        typeof(QueryController),
-        typeof(OperationController),
-        typeof(ReflectionController),
+        typeof(AuthController).GetMethod(nameof(AuthController.ChangePassword))!,
     };
 
     public static void Start(WebServerBuilder app)
@@ -187,10 +186,10 @@ public static class AppGrantsServer
     static bool IsAllowed(FilterContext ctx)
     {
         if (ctx.ActionDescriptor is not ControllerActionDescriptor cad)
-            return false;
+            return true;
 
-        return AllowedControllers.Contains(cad.ControllerTypeInfo.AsType()) ||
-            cad.MethodInfo.IsDefined(typeof(AppGrantsAllowedAttribute), true) ||
-            cad.ControllerTypeInfo.IsDefined(typeof(AppGrantsAllowedAttribute), true);
+        return !DeniedActions.Contains(cad.MethodInfo) &&
+            !cad.MethodInfo.IsDefined(typeof(AppGrantsDeniedAttribute), true) &&
+            !cad.ControllerTypeInfo.IsDefined(typeof(AppGrantsDeniedAttribute), true);
     }
 }
