@@ -78,8 +78,16 @@ public static class AppGrantsServer
             options.SetAuthorizationCodeLifetime(AppGrantsLogic.AuthorizationCodeLifetime)
                 .SetRefreshTokenLifetime(RefreshTokenLifetime);
 
+            // OpenIddict requires an asymmetric signing key. A P-256 key whose private part is derived from the secret is the same
+            // on every server and after every restart, so codes and refresh tokens stay valid.
+            var signingKey = ECDsa.Create(new ECParameters
+            {
+                Curve = ECCurve.NamedCurves.nistP256,
+                D = Rfc2898DeriveBytes.Pbkdf2(secret, Encoding.UTF8.GetBytes("Signum.AppGrants.Signing.v2"), 100_000, HashAlgorithmName.SHA256, 32),
+            });
+
             options.AddEncryptionKey(DeriveKey("Signum.AppGrants.Encryption.v1"))
-                .AddSigningKey(DeriveKey("Signum.AppGrants.Signing.v1"));
+                .AddSigningKey(new ECDsaSecurityKey(signingKey) { KeyId = "signum-appgrants-v2" });
 
             // No OpenIddict stores: the clients are AppEntity, validated by the handlers below
             options.EnableDegradedMode();
