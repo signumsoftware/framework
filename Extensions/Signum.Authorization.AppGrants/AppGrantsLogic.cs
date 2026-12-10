@@ -5,6 +5,30 @@ using Signum.Authorization.Rules;
 
 namespace Signum.Authorization.AppGrants;
 
+/// <summary>
+/// What an active Grant allows, built once from the Grant and its App (with their mixins) and cached: checked on every
+/// delegated request without accessing the database. The Host derives it to add what its mixins define (e.g. domains).
+/// </summary>
+public abstract class GrantInfo
+{
+    public Lite<GrantEntity> Grant { get; }
+    public Lite<UserEntity> User { get; }
+    public Lite<AppEntity> App { get; }
+
+    protected GrantInfo(GrantEntity grant)
+    {
+        Grant = grant.ToLite();
+        User = grant.User;
+        App = grant.App;
+    }
+
+    /// <summary>
+    /// The role the App is restricted to, intersected with the user's role by <see cref="AppGrantsLogic"/> so the App never gets more
+    /// rights than the user. Null: the user's role.
+    /// </summary>
+    public abstract Lite<RoleEntity>? Role { get; }
+}
+
 public static class AppGrantsLogic
 {
     /// <summary>
@@ -15,78 +39,24 @@ public static class AppGrantsLogic
 
     public const string DelegationStartClaim = "DelegationStart";
 
-    /// <param name="Scopes">Per scope root type (e.g. projects), the entities the Grant is restricted to (see <see cref="RegisterScope"/>).</param>
-    public record GrantInfo(Lite<GrantEntity> Grant, Lite<UserEntity> User, Lite<AppEntity> App, FrozenSet<Lite<RoleEntity>> Roles, FrozenDictionary<Type, IReadOnlyCollection<Lite<Entity>>> Scopes);
-
-    /// <summary>Per scope root type, the list of the registered mixin of an App or a Grant.</summary>
-    static readonly Dictionary<Type, Func<ModifiableEntity, IEnumerable<Lite<Entity>>>> scopes = new();
-
-    /// <summary>
-    /// Registers a Host mixin, declared on both <see cref="AppEntity"/> and <see cref="GrantEntity"/>, that restricts the data an App can reach
-    /// to some <typeparamref name="T"/> (e.g. projects). On the App it lists what the App may be granted (empty: anything),
-    /// on the Grant what the user chose (empty: everything the App may be granted).
-    /// Enforce it with a type condition that uses <see cref="CurrentScope{T}"/> in the roles of the Apps.
-    /// </summary>
-    public static void RegisterScope<M, T>(Expression<Func<M, MList<Lite<T>>>> list)
-        where M : MixinEntity
-        where T : Entity
-    {
-        if (!MixinDeclarations.IsDeclared(typeof(AppEntity), typeof(M)) || !MixinDeclarations.IsDeclared(typeof(GrantEntity), typeof(M)))
-            throw new InvalidOperationException($"{typeof(M).Name} should be declared as mixin of both {nameof(AppEntity)} and {nameof(GrantEntity)}");
-
-        var func = list.Compile();
-        scopes.Add(typeof(T), e => func(e.Mixin<M>()));
-
-        Validator.PropertyValidator(Expression.Lambda<Func<M, object?>>(list.Body, list.Parameters)).StaticPropertyValidation += (m, pi) =>
-        {
-            if (((M)m).MainEntity is not GrantEntity grant || grant.App == null)
-                return null;
-
-            AppEntity app;
-            using (AuthLogic.Disable())
-                app = grant.App.RetrieveAndRemember();
-
-            var allowed = func(app.Mixin<M>());
-            var notAllowed = allowed.Any() ? func((M)m).Where(l => !allowed.Contains(l)).ToList() : [];
-
-            return notAllowed.Any() ? AppGrantsMessage._0IsNotAllowedForTheApp1.NiceToString(notAllowed.CommaAnd(), app) : null;
-        };
-    }
-
-    /// <summary>
-    /// The <typeparamref name="T"/> the current request may reach, or null if it is not restricted: not acting through an App,
-    /// or neither the Grant nor the App restrict <typeparamref name="T"/>. Uses no database, so it can be used in type conditions:
-    /// <c>p => AppGrantsLogic.CurrentScope&lt;ProjectEntity&gt;() == null || AppGrantsLogic.CurrentScope&lt;ProjectEntity&gt;()!.Contains(p.ToLite())</c>
-    /// Returned as <see cref="IReadOnlyCollection{T}"/> so <c>Contains</c> binds to <see cref="Enumerable.Contains{TSource}(IEnumerable{TSource}, TSource)"/>, which the query provider translates.
-    /// </summary>
-    public static IReadOnlyCollection<Lite<Entity>>? CurrentScope<T>() where T : Entity =>
-        CurrentGrant?.Scopes.TryGetC(typeof(T));
-
-    static FrozenDictionary<Type, IReadOnlyCollection<Lite<Entity>>> GetScopes(GrantEntity grant, AppEntity app) =>
-        scopes.Select(kvp =>
-        {
-            var chosen = kvp.Value(grant).ToFrozenSet();
-            var scope = chosen.Any() ? chosen : kvp.Value(app).ToFrozenSet();
-            return scope.Any() ? KeyValuePair.Create(kvp.Key, (IReadOnlyCollection<Lite<Entity>>)scope) : (KeyValuePair<Type, IReadOnlyCollection<Lite<Entity>>>?)null;
-        })
-        .NotNull()
-        .ToFrozenDictionary();
+    static Func<GrantEntity, AppEntity, GrantInfo> CreateGrantInfo = null!;
 
     static ResetLazy<FrozenDictionary<string, AppEntity>> AppsByClientId = null!;
 
-    /// <summary>Active Grants of active Apps: checked on every delegated request without accessing the database.</summary>
+    /// <summary>Active Grants of active Apps.</summary>
     public static ResetLazy<FrozenDictionary<Lite<GrantEntity>, GrantInfo>> ActiveGrants = null!;
 
     /// <summary>The Grant of the current request, or null if the user is not acting through an App.</summary>
     public static GrantInfo? CurrentGrant =>
         GrantEntity.Current is { } grant ? ActiveGrants.Value.TryGetC(grant) : null;
 
-    public static void Start(SchemaBuilder sb)
+    /// <param name="createGrantInfo">Builds the Host's <see cref="GrantInfo"/> from an active Grant and its App.</param>
+    public static void Start(SchemaBuilder sb, Func<GrantEntity, AppEntity, GrantInfo> createGrantInfo)
     {
         if (sb.AlreadyDefined(MethodInfo.GetCurrentMethod()))
             return;
 
-        PermissionLogic.RegisterTypes(typeof(AppGrantsPermission));
+        CreateGrantInfo = createGrantInfo;
 
         sb.Include<AppEntity>()
             .WithQuery(() => a => new
@@ -116,16 +86,14 @@ public static class AppGrantsLogic
         AppGraph.Register();
         GrantGraph.Register();
 
-        if (MixinDeclarations.IsDeclared(typeof(OperationLogEntity), typeof(OperationLogGrantMixin)))
-            OperationLogic.SurroundOperation += (operation, log, entity, args) =>
+        sb.Schema.EntityEventsGlobal.PreSaving += (entity, ctx) =>
+        {
+            if (entity.IsNew && GrantEntity.Current is { } grant && MixinDeclarations.IsDeclared(entity.GetType(), typeof(GrantMixin)))
             {
-                if (GrantEntity.Current is { } grant)
-                    log.Mixin<OperationLogGrantMixin>().Grant = grant;
-
-                return null;
-            };
-
-        Validator.PropertyValidator((GrantEntity g) => g.Roles).StaticPropertyValidation += (g, pi) => ValidateRoles((GrantEntity)g);
+                entity.Mixin<GrantMixin>().Grant = grant;
+                ctx.InvalidateGraph();
+            }
+        };
 
         AppsByClientId = sb.GlobalLazy(() => Database.Query<AppEntity>().ToFrozenDictionaryEx(a => a.ClientId, StringComparer.OrdinalIgnoreCase),
             new InvalidateWith(typeof(AppEntity)));
@@ -137,7 +105,7 @@ public static class AppGrantsLogic
             return Database.Query<GrantEntity>()
                 .Where(g => g.State == GrantState.Active && g.App.Entity.State == AppState.Active)
                 .ToList()
-                .ToFrozenDictionaryEx(g => g.ToLite(), g => new GrantInfo(g.ToLite(), g.User, g.App, g.Roles.ToFrozenSet(), GetScopes(g, apps.GetOrThrow(g.App))));
+                .ToFrozenDictionaryEx(g => g.ToLite(), g => CreateGrantInfo(g, apps.GetOrThrow(g.App)));
         }, new InvalidateWith(typeof(GrantEntity), typeof(AppEntity)));
 
         AuthServer.DelegatedLogin = DelegatedLogin;
@@ -147,52 +115,29 @@ public static class AppGrantsLogic
             AppGrantsServer.Start(sb.WebServerBuilder);
     }
 
+    /// <summary>A type condition for the Grants of the current user, e.g. to let users manage their own Grants and administrators all.</summary>
+    public static void RegisterUserTypeCondition(SchemaBuilder sb, TypeConditionSymbol typeCondition)
+    {
+        TypeConditionLogic.RegisterCompile<GrantEntity>(typeCondition, g => g.User.Is(UserEntity.Current));
+    }
+
     [AutoExpressionField]
     public static IQueryable<GrantEntity> Grants(this AppEntity a) => As.Expression(() => Database.Query<GrantEntity>().Where(g => g.App.Is(a)));
 
     [AutoExpressionField]
     public static IQueryable<GrantEntity> Grants(this UserEntity u) => As.Expression(() => Database.Query<GrantEntity>().Where(g => g.User.Is(u)));
 
-    static string? ValidateRoles(GrantEntity grant)
-    {
-        if (grant.App == null)
-            return null;
-
-        AppEntity app;
-        using (AuthLogic.Disable())
-            app = grant.App.RetrieveAndRemember();
-
-        var notInApp = grant.Roles.Where(r => !app.Roles.Any(ar => ar.Role.Is(r))).ToList();
-        if (notInApp.Any())
-            return AppGrantsMessage.TheRole0IsNotOneOfTheRolesOfTheApp1.NiceToString(notInApp.CommaAnd(), app);
-
-        var missing = app.Roles.Where(ar => ar.Mandatory && !grant.Roles.Contains(ar.Role)).Select(ar => ar.Role).ToList();
-        if (missing.Any())
-            return AppGrantsMessage.TheMandatoryRoles0OfTheApp1AreMissing.NiceToString(missing.CommaAnd(), app);
-
-        return null;
-    }
-
-    static void AssertCanManage(GrantEntity grant)
-    {
-        if (!grant.User.Is(UserEntity.Current) && !AppGrantsPermission.ManageGrantsOfOtherUsers.IsAuthorized())
-            throw new UnauthorizedAccessException(AppGrantsMessage.OnlyTheUserCanCreateOrRevokeTheirOwnGrants.NiceToString());
-    }
-
     /// <summary>
-    /// The role an App acts with: the user's role ∩ (the union of the Grant's roles).
-    /// Trivial merge roles are created the first time a combination is used, invalidating the rule caches.
+    /// The role an App acts with: the user's role ∩ the Grant's role. Trivial merge roles are created the first time a
+    /// combination is used, invalidating the rule caches.
     /// </summary>
-    public static Lite<RoleEntity> EffectiveRole(Lite<RoleEntity> userRole, IEnumerable<Lite<RoleEntity>> grantRoles)
-    {
-        var appRole = AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Union, grantRoles.ToList());
-
-        return AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Intersection, [userRole, appRole]);
-    }
+    public static Lite<RoleEntity> EffectiveRole(Lite<RoleEntity> userRole, Lite<RoleEntity>? grantRole) =>
+        grantRole == null ? userRole : AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Intersection, [userRole, grantRole]);
 
     /// <summary>
     /// Login of the user through an App (the token was issued to <paramref name="clientId"/>). Returns the user's active Grant.
-    /// If the App has only mandatory roles, the consent at the identity provider is enough and the Grant is created automatically.
+    /// If a new Grant needs no choices of the user (it is valid as created), the consent at the identity provider is enough
+    /// and it is created automatically; otherwise the user has to create it first.
     /// </summary>
     public static Lite<Entity>? DelegatedLogin(string clientId, UserEntity user)
     {
@@ -207,25 +152,28 @@ public static class AppGrantsLogic
         if (grant != null)
             return grant.Grant;
 
-        if (app.Roles.Any(r => !r.Mandatory))
-            throw new AuthenticationException(AppGrantsMessage._0HasNoAccessToYourAccountYetGrantItInYourProfileUnderApps.NiceToString(app));
-
         using (AuthLogic.Disable())
         using (OperationLogic.AllowSave<GrantEntity>())
         {
-            return new GrantEntity
+            var newGrant = new GrantEntity
             {
                 User = user.ToLite(),
                 App = app.ToLite(),
-                Roles = app.Roles.Select(r => r.Role).ToMList(),
                 State = GrantState.Active,
-            }.Save().ToLite();
+            };
+
+            var error = newGrant.FullIntegrityCheck();
+            if (error != null)
+                throw new AuthenticationException(AppGrantsMessage._0HasNoAccessToYourAccountYetGrantItInYourProfileUnderApps1.NiceToString(app,
+                    error.Values.SelectMany(ic => ic.Errors.Values).ToString(", ")));
+
+            return newGrant.Save().ToLite();
         }
     }
 
     /// <summary>
     /// Narrows a delegated session or token to the Grant: checks the Grant is still active and the session not too old,
-    /// and replaces the Role claim by the effective role. Called on login, on every token refresh and on re-login.
+    /// and replaces the Role claim by the effective role. Called on every token creation and refresh.
     /// </summary>
     public static void ApplyDelegation(UserWithClaims userWithClaims, Lite<Entity> delegation, AuthToken.AuthToken? oldToken)
     {
@@ -247,7 +195,7 @@ public static class AppGrantsLogic
         userWithClaims.Claims[DelegationStartClaim] = start ?? now;
 
         var userRole = (Lite<RoleEntity>)userWithClaims.Claims["Role"]!;
-        userWithClaims.Claims["Role"] = EffectiveRole(userRole, grant.Roles);
+        userWithClaims.Claims["Role"] = EffectiveRole(userRole, grant.Role);
 
         if (start == null)
         {
@@ -292,7 +240,6 @@ public static class AppGrantsLogic
                 {
                     App = a.ToLite(),
                     User = UserEntity.Current,
-                    Roles = a.Roles.Where(r => r.Mandatory).Select(r => r.Role).ToMList(),
                     State = GrantState.Active,
                 },
             }.Register();
@@ -311,18 +258,14 @@ public static class AppGrantsLogic
                 ToStates = { GrantState.Active },
                 CanBeNew = true,
                 CanBeModified = true,
-                Execute = (g, _) => AssertCanManage(g),
+                Execute = (g, _) => { },
             }.Register();
 
             new Execute(GrantOperation.Revoke)
             {
                 FromStates = { GrantState.Active },
                 ToStates = { GrantState.Revoked },
-                Execute = (g, _) =>
-                {
-                    AssertCanManage(g);
-                    g.State = GrantState.Revoked;
-                },
+                Execute = (g, _) => g.State = GrantState.Revoked,
             }.Register();
 
             new Delete(GrantOperation.Delete)
