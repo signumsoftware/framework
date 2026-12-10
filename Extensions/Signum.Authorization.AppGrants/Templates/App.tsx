@@ -9,7 +9,7 @@ import { AppClientSecretEmbedded, AppEntity, AppGrantsMessage, GrantEntity } fro
 import { AppGrantsClient } from '../AppGrantsClient'
 
 export default function App(p: { ctx: TypeContext<AppEntity> }): React.JSX.Element {
-  const ctx = p.ctx;
+  const ctx = p.ctx.subCtx({ labelColumns: 3 });
   const forceUpdate = useForceUpdate();
 
   async function generateSecret() {

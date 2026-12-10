@@ -82,7 +82,7 @@ export default function AuthorizePage(): React.JSX.Element {
     <div className="container mt-4" style={{ maxWidth: 720 }}>
       <h2>{AppGrantsMessage._0WantsToActOnYourBehalf.niceToString(getToString(info.app))}</h2>
       {info.description && <p className="lead">{info.description}</p>}
-      <RenderEntity ctx={TypeContext.root(grant)} />
+      <RenderEntity ctx={TypeContext.root(grant)} extraProps={{ consent: true }} />
       <div className="mt-3 d-flex gap-2">
         <button className="btn btn-primary sf-allow" onClick={() => allow(grant)}>{AppGrantsMessage.Allow.niceToString()}</button>
         <button className="btn btn-secondary sf-deny" onClick={() => submit("deny")}>{AppGrantsMessage.Deny.niceToString()}</button>
