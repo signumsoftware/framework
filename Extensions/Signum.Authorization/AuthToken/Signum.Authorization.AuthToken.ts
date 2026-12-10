@@ -11,5 +11,7 @@ export interface AuthTokenConfigurationEmbedded extends Entities.EmbeddedEntity 
   Type: "AuthTokenConfigurationEmbedded";
   refreshTokenEvery: number;
   refreshAnyTokenPreviousTo: string /*DateTime*/ | null;
+  maxSessionDuration: number | null;
+  maxIdleTime: number | null;
 }
 

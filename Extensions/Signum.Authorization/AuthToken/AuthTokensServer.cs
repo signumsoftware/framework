@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Signum.API.Filters;
 using Signum.API.Json;
 using Signum.API.Controllers;
@@ -36,11 +37,25 @@ public static class AuthTokenServer
     /// </summary>
     public static Action<FilterContext, UserWithClaims, Lite<Entity>>? ValidateDelegatedRequest;
 
+    /// <summary>
+    /// Claim with the time of the login, kept on refresh and on re-login from the same session, so <see cref="AuthTokenConfigurationEmbedded.MaxSessionDuration"/>
+    /// cannot be extended by refreshing.
+    /// </summary>
+    public const string SessionStartClaim = "SessionStart";
+
+    /// <summary>
+    /// Accepts tokens of the previous format (AES-CBC without integrity check) and replaces them immediately with a new one (<c>New_Token</c>).
+    /// Set to false once the old tokens have been replaced, because they can be tampered with.
+    /// </summary>
+    public static bool AcceptLegacyTokens = true;
+
     public static void Start(Func<AuthTokenConfigurationEmbedded> tokenConfig, string authTokenEncryptionKey)
     {
         Configuration = tokenConfig;
-        using var md5 = MD5.Create();
-        CryptoKey = md5.ComputeHash(Encoding.UTF8.GetBytes(authTokenEncryptionKey.DefaultToNull() ?? throw new ArgumentNullException("AuthTokenEncryptionKey is not set")));
+        var secret = Encoding.UTF8.GetBytes(authTokenEncryptionKey.DefaultToNull() ?? throw new ArgumentNullException("AuthTokenEncryptionKey is not set"));
+        // The configured key may be any string, so a real 256-bit key is derived from it, once
+        CryptoKey = Rfc2898DeriveBytes.Pbkdf2(secret, Encoding.UTF8.GetBytes("Signum.AuthToken.v1"), 100_000, HashAlgorithmName.SHA256, 32);
+        LegacyCryptoKey = MD5.HashData(secret);
         ReflectionServer.RegisterLike(typeof(AuthTokenConfigurationEmbedded), () => false);
         SignumAuthenticationFilter.Authenticators.Add(TokenAuthenticator);
         SignumAuthenticationFilter.Authenticators.Add(AnonymousUserAuthenticator);
@@ -100,7 +115,10 @@ public static class AuthTokenServer
         if (Clock.Now.AddSeconds(2) < token.CreationDate)
             throw new AuthenticationException(LoginAuthMessage.InvalidTokenDate0.NiceToString(token.CreationDate));
 
-        bool requiresRefresh =  
+        CheckSessionLimits(token, conf);
+
+        bool requiresRefresh =
+            token.Legacy ||
             token.CreationDate < AuthTokenServer.GetTokenLimitDate() ||
             conf.RefreshAnyTokenPreviousTo.HasValue && token.CreationDate < conf.RefreshAnyTokenPreviousTo ||
             ctx.HttpContext.Request.Query.ContainsKey("refreshToken");
@@ -119,6 +137,20 @@ public static class AuthTokenServer
             return new SignumAuthenticationResult { UserWithClaims = userWithClaims };
         }
 
+    }
+
+    /// <summary>
+    /// A token is refreshed at most every <see cref="AuthTokenConfigurationEmbedded.RefreshTokenEvery"/>, so its <see cref="AuthToken.CreationDate"/>
+    /// is the last activity (<see cref="AuthTokenConfigurationEmbedded.MaxIdleTime"/>), and its <see cref="AuthToken.SessionStart"/> the login
+    /// (<see cref="AuthTokenConfigurationEmbedded.MaxSessionDuration"/>).
+    /// </summary>
+    public static void CheckSessionLimits(AuthToken token, AuthTokenConfigurationEmbedded conf)
+    {
+        var now = Clock.Now;
+
+        if (conf.MaxIdleTime is int idle && token.CreationDate.AddHours(idle) < now ||
+            conf.MaxSessionDuration is int duration && token.SessionStart.AddHours(duration) < now)
+            throw new AuthenticationException(LoginAuthMessage.YourSessionHasExpiredPleaseLogInAgain.NiceToString());
     }
 
     static void ValidateDelegation(FilterContext ctx, UserWithClaims userWithClaims)
@@ -187,7 +219,7 @@ public static class AuthTokenServer
         {
             var array = Convert.FromBase64String(token);
 
-            array = Decrypt(array);
+            array = Decrypt(array, out var legacy);
 
             using (var ms = new MemoryStream(array))
             using (DeflateStream ds = new DeflateStream(ms, CompressionMode.Decompress))
@@ -196,6 +228,7 @@ public static class AuthTokenServer
                 var authToken = JsonExtensions.FromJsonBytes<AuthToken>(bytes, EntityJsonContext.FullJsonSerializerOptions);
 
                 authToken.Claims = authToken.Claims.SelectDictionary(key => key, obj => obj is JsonElement elem ? OperationController.BaseOperationRequest.ConvertObject(elem, EntityJsonContext.FullJsonSerializerOptions, null) : obj);
+                authToken.Legacy = legacy;
 
                 return authToken;
             }
@@ -222,9 +255,16 @@ public static class AuthTokenServer
 
         userWithClaims = new UserWithClaims(user);
 
+        var current = UserHolder.Current is { } c && c.User.Is(user) ? c : null;
+
+        userWithClaims.Claims[SessionStartClaim] =
+            oldToken?.Claims.TryGetCN(SessionStartClaim) as DateTime? ??
+            current?.GetClaim(SessionStartClaim) as DateTime? ??
+            Clock.Now;
+
         delegation ??=
             oldToken?.Claims.TryGetCN(DelegationClaim) as Lite<Entity> ??
-            (UserHolder.Current is { } current && current.User.Is(user) ? current.GetClaim(DelegationClaim) as Lite<Entity> : null);
+            current?.GetClaim(DelegationClaim) as Lite<Entity>;
 
         if (delegation != null)
         {
@@ -274,27 +314,60 @@ public static class AuthTokenServer
     }
 
     static byte[] CryptoKey;
+    static byte[] LegacyCryptoKey;
 
-    //http://stackoverflow.com/questions/8041451/good-aes-initialization-vector-practice
-    static byte[] Encrypt(byte[] toEncryptBytes)
+    const byte TokenVersion = 1;
+    const int NonceSize = 12;
+    const int TagSize = 16;
+
+    /// <summary>
+    /// AES-GCM: encrypted and authenticated, any modified byte makes <see cref="Decrypt"/> fail.
+    /// Layout: [version 1][nonce 12][ciphertext][tag 16].
+    /// </summary>
+    static byte[] Encrypt(byte[] plain)
     {
-        using var provider = Aes.Create();
-        provider.Key = CryptoKey;
-        provider.Mode = CipherMode.CBC;
-        provider.Padding = PaddingMode.PKCS7;
-        using var encryptor = provider.CreateEncryptor(provider.Key, provider.IV);
-        using var ms = new MemoryStream();
-        ms.Write(provider.IV, 0, provider.IV.Length);
-        using var cs = new CryptoStream(ms, encryptor, CryptoStreamMode.Write);
-        cs.Write(toEncryptBytes, 0, toEncryptBytes.Length);
-        cs.FlushFinalBlock();
-        return ms.ToArray();
+        var result = new byte[1 + NonceSize + plain.Length + TagSize];
+        result[0] = TokenVersion;
+        var nonce = result.AsSpan(1, NonceSize);
+        RandomNumberGenerator.Fill(nonce);
+
+        using var aes = new AesGcm(CryptoKey, TagSize);
+        aes.Encrypt(nonce, plain, result.AsSpan(1 + NonceSize, plain.Length), result.AsSpan(1 + NonceSize + plain.Length, TagSize));
+        return result;
     }
 
-    static byte[] Decrypt(byte[] encryptedString)
+    static byte[] Decrypt(byte[] token, out bool legacy)
+    {
+        legacy = false;
+
+        if (token.Length >= 1 + NonceSize + TagSize && token[0] == TokenVersion)
+        {
+            try
+            {
+                var cipherLength = token.Length - 1 - NonceSize - TagSize;
+                var plain = new byte[cipherLength];
+                using var aes = new AesGcm(CryptoKey, TagSize);
+                aes.Decrypt(token.AsSpan(1, NonceSize), token.AsSpan(1 + NonceSize, cipherLength), token.AsSpan(token.Length - TagSize), plain);
+                return plain;
+            }
+            catch (CryptographicException) when (AcceptLegacyTokens)
+            {
+                // a legacy token whose random IV starts with the version byte
+            }
+        }
+
+        if (!AcceptLegacyTokens)
+            throw new AuthenticationException("Invalid token");
+
+        legacy = true;
+        return DecryptLegacy(token);
+    }
+
+    /// <summary>The previous format: AES-CBC, IV first, no integrity check. Only read, to replace old tokens.</summary>
+    static byte[] DecryptLegacy(byte[] encryptedString)
     {
         using var provider = Aes.Create();
-        provider.Key = CryptoKey;
+        provider.Key = LegacyCryptoKey;
         using var ms = new MemoryStream(encryptedString);
         // Read the first 16 bytes which is the IV.
         byte[] iv = new byte[16];
@@ -312,7 +385,16 @@ public class AuthToken
     public Lite<IUserEntity> User { get; set; }
     public Dictionary<string, object?> Claims { get; set; }
     public byte[]? PasswordHash { get; set; } //To check if the password has changed
+    /// <summary>When this token was created or refreshed.</summary>
     public DateTime CreationDate { get; set; }
+
+    /// <summary>When the user logged in (see <see cref="AuthTokenServer.SessionStartClaim"/>); tokens of the previous format have none.</summary>
+    [JsonIgnore]
+    public DateTime SessionStart => Claims.TryGetCN(AuthTokenServer.SessionStartClaim) as DateTime? ?? CreationDate;
+
+    /// <summary>Read from the previous format (AES-CBC): replaced by a new token at once.</summary>
+    [JsonIgnore]
+    public bool Legacy { get; set; }
 
     public UserWithClaims ToUserWithClaims() => new UserWithClaims(this.User, this.Claims);
 }

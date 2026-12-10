@@ -32,12 +32,11 @@ public abstract class GrantInfo
 public static class AppGrantsLogic
 {
     /// <summary>
-    /// A delegated session can be refreshed for this long after the login. Then the App has to log in again with a fresh token
+    /// A delegated session can be used for this long after the login (<see cref="AuthTokenServer.SessionStartClaim"/>), even if
+    /// <see cref="AuthTokenConfigurationEmbedded.MaxSessionDuration"/> allows more. Then the App has to log in again with a fresh token
     /// of the identity provider, so that disabling the user or the App there (or its conditional access) takes effect.
     /// </summary>
     public static TimeSpan MaxDelegatedSession = TimeSpan.FromHours(8);
-
-    public const string DelegationStartClaim = "DelegationStart";
 
     static Func<GrantEntity, AppEntity, GrantInfo> CreateGrantInfo = null!;
 
@@ -184,20 +183,17 @@ public static class AppGrantsLogic
         if (grant == null || !grant.User.Is(userWithClaims.User))
             throw new AuthenticationException(AppGrantsMessage.TheAccessOf0HasBeenRevoked.NiceToString(grantLite));
 
+        // Set by AuthTokenServer.CreateToken before calling this: the login, kept on refresh
         var now = Clock.Now;
-        var start =
-            oldToken?.Claims.TryGetCN(DelegationStartClaim) as DateTime? ??
-            (UserHolder.Current is { } current && current.User.Is(userWithClaims.User) ? current.GetClaim(DelegationStartClaim) as DateTime? : null);
+        var start = (DateTime)userWithClaims.Claims[AuthTokenServer.SessionStartClaim]!;
 
-        if (start != null && start.Value + MaxDelegatedSession < now)
+        if (start + MaxDelegatedSession < now)
             throw new AuthenticationException(AppGrantsMessage.TheSessionOf0HasExpiredLogInAgain.NiceToString(grant.App));
-
-        userWithClaims.Claims[DelegationStartClaim] = start ?? now;
 
         var userRole = (Lite<RoleEntity>)userWithClaims.Claims["Role"]!;
         userWithClaims.Claims["Role"] = EffectiveRole(userRole, grant.Role);
 
-        if (start == null)
+        if (oldToken == null) // a login, not a refresh
         {
             using (AuthLogic.Disable())
                 grantLite.InDB().Where(g => g.LastLogin == null || g.LastLogin < now.AddMinutes(-1)).UnsafeUpdate(g => g.LastLogin, g => now);
