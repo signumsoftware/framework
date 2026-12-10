@@ -1,0 +1,69 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Translations>
+  <Type Name="AppClientSecretEmbedded" Description="Client-Geheimnis" PluralDescription="Client-Geheimnisse" Gender="n">
+    <Member Name="CreationDate" Description="Erstellungsdatum" />
+    <Member Name="Description" Description="Beschreibung" />
+    <Member Name="ExpiresAt" Description="Läuft ab am" />
+    <Member Name="Hash" Description="Hash" />
+  </Type>
+  <Type Name="AppClientType" Description="Client-Typ">
+    <Member Name="Confidential" Description="Vertraulich" />
+    <Member Name="Public" Description="Öffentlich" />
+  </Type>
+  <Type Name="AppEntity" Description="App" PluralDescription="Apps" Gender="f">
+    <Member Name="ClientId" Description="Client-ID" />
+    <Member Name="ClientSecrets" Description="Client-Geheimnisse" />
+    <Member Name="ClientType" Description="Client-Typ" />
+    <Member Name="Description" Description="Beschreibung" />
+    <Member Name="Name" Description="Name" />
+    <Member Name="RedirectUrls" Description="Weiterleitungs-URLs" />
+    <Member Name="SkipConsent" Description="Ohne Zustimmung" />
+    <Member Name="State" Description="Status" />
+  </Type>
+  <Type Name="AppGrantsMessage">
+    <Member Name="_0IsNotAValidRedirectUrl" Description="{0} ist keine gültige Weiterleitungs-URL: absolut, https (http nur für 127.0.0.1 oder localhost), ohne Fragment" />
+    <Member Name="_0WantsToActOnYourBehalf" Description="{0} möchte in Ihrem Namen handeln" />
+    <Member Name="Allow" Description="Zulassen" />
+    <Member Name="CopyThisSecretNowItWillNotBeShownAgain" Description="Kopieren Sie dieses Geheimnis jetzt, es wird nicht noch einmal angezeigt:" />
+    <Member Name="Deny" Description="Ablehnen" />
+    <Member Name="GenerateSecret" Description="Geheimnis erzeugen" />
+    <Member Name="PublicAppsHaveNoSecrets" Description="Öffentliche Apps haben keine Geheimnisse" />
+    <Member Name="TheAccessOf0HasBeenRevoked" Description="Der Zugriff von {0} wurde widerrufen" />
+    <Member Name="TheApp0IsSuspended" Description="Die App {0} ist gesperrt" />
+    <Member Name="TheSessionOf0HasExpiredLogInAgain" Description="Die Sitzung von {0} ist abgelaufen, melden Sie sich erneut an" />
+    <Member Name="ThisEndpointIsNotAvailableToApps" Description="Dieser Endpunkt ist für Apps nicht verfügbar" />
+  </Type>
+  <Type Name="AppOperation">
+    <Member Name="CreateGrant" Description="Freigabe erstellen" />
+    <Member Name="Reactivate" Description="Reaktivieren" />
+    <Member Name="Save" Description="Speichern" />
+    <Member Name="Suspend" Description="Sperren" />
+  </Type>
+  <Type Name="AppState" Description="App-Status">
+    <Member Name="Active" Description="Aktiv" />
+    <Member Name="Suspended" Description="Gesperrt" />
+  </Type>
+  <Type Name="GrantEntity" Description="Freigabe" PluralDescription="Freigaben" Gender="f">
+    <Member Name="App" Description="App" />
+    <Member Name="CreationDate" Description="Erstellungsdatum" />
+    <Member Name="LastLogin" Description="Letzte Anmeldung" />
+    <Member Name="State" Description="Status" />
+    <Member Name="User" Description="Benutzer" />
+  </Type>
+  <Type Name="GrantMixin">
+    <Member Name="Grant" Description="Freigabe" />
+  </Type>
+  <Type Name="GrantOperation">
+    <Member Name="Delete" Description="Löschen" />
+    <Member Name="Revoke" Description="Widerrufen" />
+    <Member Name="Save" Description="Speichern" />
+  </Type>
+  <Type Name="GrantState" Description="Freigabestatus">
+    <Member Name="Active" Description="Aktiv" />
+    <Member Name="Revoked" Description="Widerrufen" />
+  </Type>
+  <Type Name="UsedAuthorizationCodeEntity" Description="Verwendeter Autorisierungscode" PluralDescription="Verwendete Autorisierungscodes" Gender="m">
+    <Member Name="CodeId" Description="Code-ID" />
+    <Member Name="UsedOn" Description="Verwendet am" />
+  </Type>
+</Translations>

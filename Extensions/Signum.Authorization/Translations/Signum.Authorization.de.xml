@@ -106,6 +106,8 @@
     <Member Name="None" Description="Keine" />
   </Type>
   <Type Name="AuthTokenConfigurationEmbedded" Description="Auth-token-Konfiguration">
+    <Member Name="MaxIdleTime" Description="Maximale Inaktivität" />
+    <Member Name="MaxSessionDuration" Description="Maximale Sitzungsdauer" />
     <Member Name="RefreshAnyTokenPreviousTo" Description="Aktualisieren Sie alle Token bis zu" />
     <Member Name="RefreshTokenEvery" Description="Aktualisieren Sie jeden Token" />
   </Type>
@@ -185,6 +187,7 @@
     <Member Name="UserNameMustHaveAValue" Description="Sie müssen den Benutzernamen eingeben" />
     <Member Name="WeHaveSentYouAnEmailToResetYourPassword" Description="Wir haben Ihnen eine E-Mail mit einem Link geschickt, mit dem Sie Ihr Passwort zurücksetzen können." />
     <Member Name="YouMustChangeYourPasswordBeforeContinuing" Description="Sie müssen Ihr Passwort ändern, bevor Sie fortfahren" />
+    <Member Name="YourSessionHasExpiredPleaseLogInAgain" Description="Ihre Sitzung ist abgelaufen, bitte melden Sie sich erneut an" />
   </Type>
   <Type Name="MergeStrategy" Description="Zusammenführstrategie">
     <Member Name="Intersection" Description="Schnittmenge" />
