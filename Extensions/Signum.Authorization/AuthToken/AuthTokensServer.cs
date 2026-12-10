@@ -202,6 +202,10 @@ public static class AuthTokenServer
 
     public static Func<string, AuthToken?> DeserializeAuthHeaderToken = (string authHeader) =>
     {
+        // Other schemes (e.g. Basic, used by OAuth clients at a token endpoint) are not Signum tokens
+        if (!authHeader.StartsWith("Bearer "))
+            return null;
+
         try
         {
             return DeserializeToken(authHeader.After("Bearer "));

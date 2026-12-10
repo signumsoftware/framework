@@ -8,21 +8,45 @@ import * as Operations from '../../Signum/React/Signum.Operations'
 import * as Authorization from '../Signum.Authorization/Signum.Authorization'
 
 
+export const AppClientSecretEmbedded: Type<AppClientSecretEmbedded> = new Type<AppClientSecretEmbedded>("AppClientSecretEmbedded");
+export interface AppClientSecretEmbedded extends Entities.EmbeddedEntity {
+  Type: "AppClientSecretEmbedded";
+  hash: string;
+  description: string | null;
+  creationDate: string /*DateTime*/;
+  expiresAt: string /*DateTime*/ | null;
+}
+
+export const AppClientType: EnumType<AppClientType> = new EnumType<AppClientType>("AppClientType");
+export type AppClientType =
+  "Public" |
+  "Confidential";
+
 export const AppEntity: Type<AppEntity> = new Type<AppEntity>("App");
 export interface AppEntity extends Entities.Entity {
   Type: "App";
   name: string;
   description: string | null;
   clientId: string;
+  clientType: AppClientType;
+  clientSecrets: Entities.MList<AppClientSecretEmbedded>;
+  redirectUrls: Entities.MList<string>;
+  skipConsent: boolean;
   state: AppState;
 }
 
 export namespace AppGrantsMessage {
   export const TheAccessOf0HasBeenRevoked: MessageKey = new MessageKey("AppGrantsMessage", "TheAccessOf0HasBeenRevoked");
   export const TheSessionOf0HasExpiredLogInAgain: MessageKey = new MessageKey("AppGrantsMessage", "TheSessionOf0HasExpiredLogInAgain");
-  export const _0HasNoAccessToYourAccountYetGrantItInYourProfileUnderApps1: MessageKey = new MessageKey("AppGrantsMessage", "_0HasNoAccessToYourAccountYetGrantItInYourProfileUnderApps1");
   export const ThisEndpointIsNotAvailableToApps: MessageKey = new MessageKey("AppGrantsMessage", "ThisEndpointIsNotAvailableToApps");
   export const TheApp0IsSuspended: MessageKey = new MessageKey("AppGrantsMessage", "TheApp0IsSuspended");
+  export const _0IsNotAValidRedirectUrl: MessageKey = new MessageKey("AppGrantsMessage", "_0IsNotAValidRedirectUrl");
+  export const PublicAppsHaveNoSecrets: MessageKey = new MessageKey("AppGrantsMessage", "PublicAppsHaveNoSecrets");
+  export const _0WantsToActOnYourBehalf: MessageKey = new MessageKey("AppGrantsMessage", "_0WantsToActOnYourBehalf");
+  export const Allow: MessageKey = new MessageKey("AppGrantsMessage", "Allow");
+  export const Deny: MessageKey = new MessageKey("AppGrantsMessage", "Deny");
+  export const GenerateSecret: MessageKey = new MessageKey("AppGrantsMessage", "GenerateSecret");
+  export const CopyThisSecretNowItWillNotBeShownAgain: MessageKey = new MessageKey("AppGrantsMessage", "CopyThisSecretNowItWillNotBeShownAgain");
 }
 
 export namespace AppOperation {
@@ -63,4 +87,11 @@ export const GrantState: EnumType<GrantState> = new EnumType<GrantState>("GrantS
 export type GrantState =
   "Active" |
   "Revoked";
+
+export const UsedAuthorizationCodeEntity: Type<UsedAuthorizationCodeEntity> = new Type<UsedAuthorizationCodeEntity>("UsedAuthorizationCode");
+export interface UsedAuthorizationCodeEntity extends Entities.Entity {
+  Type: "UsedAuthorizationCode";
+  codeId: string;
+  usedOn: string /*DateTime*/;
+}
 

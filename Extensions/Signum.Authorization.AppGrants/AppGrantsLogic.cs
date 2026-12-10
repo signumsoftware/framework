@@ -1,5 +1,7 @@
 using System.Collections.Frozen;
 using System.Security.Authentication;
+using System.Security.Cryptography;
+using Microsoft.IdentityModel.Tokens;
 using Signum.Authorization.AuthToken;
 using Signum.Authorization.Rules;
 
@@ -107,7 +109,8 @@ public static class AppGrantsLogic
                 .ToFrozenDictionaryEx(g => g.ToLite(), g => CreateGrantInfo(g, apps.GetOrThrow(g.App)));
         }, new InvalidateWith(typeof(GrantEntity), typeof(AppEntity)));
 
-        AuthServer.DelegatedLogin = DelegatedLogin;
+        sb.Include<UsedAuthorizationCodeEntity>();
+
         AuthTokenServer.ApplyDelegation = ApplyDelegation;
 
         if (sb.WebServerBuilder != null)
@@ -133,40 +136,75 @@ public static class AppGrantsLogic
     public static Lite<RoleEntity> EffectiveRole(Lite<RoleEntity> userRole, Lite<RoleEntity>? grantRole) =>
         grantRole == null ? userRole : AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Intersection, [userRole, grantRole]);
 
+    /// <summary>The active App with this OAuth <c>client_id</c>, or null.</summary>
+    public static AppEntity? GetActiveApp(string? clientId) =>
+        clientId != null && AppsByClientId.Value.TryGetC(clientId) is { State: AppState.Active } app ? app : null;
+
+    /// <summary>The user's active Grant for the App, or null.</summary>
+    public static GrantInfo? GetActiveGrant(Lite<AppEntity> app, Lite<UserEntity> user) =>
+        ActiveGrants.Value.Values.FirstOrDefault(g => g.App.Is(app) && g.User.Is(user));
+
     /// <summary>
-    /// Login of the user through an App (the token was issued to <paramref name="clientId"/>). Returns the user's active Grant.
-    /// If a new Grant needs no choices of the user (it is valid as created), the consent at the identity provider is enough
-    /// and it is created automatically; otherwise the user has to create it first.
+    /// Exact match with a registered redirect URL. For public Apps a registered loopback URL also matches any port (RFC 8252 §7.3),
+    /// because native apps (CLI, MCP clients) listen on a random free port.
     /// </summary>
-    public static Lite<Entity>? DelegatedLogin(string clientId, UserEntity user)
+    public static bool IsRegisteredRedirectUrl(AppEntity app, string? redirectUrl)
     {
-        var app = AppsByClientId.Value.TryGetC(clientId);
-        if (app == null)
-            return null;
+        if (redirectUrl == null || !Uri.TryCreate(redirectUrl, UriKind.Absolute, out var requested))
+            return false;
 
-        if (app.State != AppState.Active)
-            throw new AuthenticationException(AppGrantsMessage.TheApp0IsSuspended.NiceToString(app));
+        return app.RedirectUrls.Any(registered => registered == redirectUrl ||
+            app.ClientType == AppClientType.Public && requested.IsLoopback && Uri.TryCreate(registered, UriKind.Absolute, out var r) && r.IsLoopback &&
+            r.Scheme == requested.Scheme && r.Host == requested.Host && r.AbsolutePath == requested.AbsolutePath && r.Query == requested.Query);
+    }
 
-        var grant = ActiveGrants.Value.Values.FirstOrDefault(g => g.App.Is(app) && g.User.Is(user));
-        if (grant != null)
-            return grant.Grant;
+    /// <summary>A new random client secret (256 bits, base64url). Only its <see cref="HashSecret"/> is stored.</summary>
+    public static string NewSecret() => Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
 
+    /// <summary>SHA-256 is enough: the secrets are random, not chosen by people.</summary>
+    public static string HashSecret(string secret) => Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
+
+    /// <summary>Whether <paramref name="secret"/> is one of the App's current secrets (compared in constant time).</summary>
+    public static bool VerifySecret(AppEntity app, string? secret)
+    {
+        if (string.IsNullOrEmpty(secret))
+            return false;
+
+        var hash = Convert.FromBase64String(HashSecret(secret));
+        var now = Clock.Now;
+
+        return app.ClientSecrets
+            .Where(s => s.ExpiresAt == null || now < s.ExpiresAt)
+            .Aggregate(false, (found, s) => CryptographicOperations.FixedTimeEquals(hash, Convert.FromBase64String(s.Hash)) | found);
+    }
+
+    public static TimeSpan AuthorizationCodeLifetime = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Records that an authorization code was exchanged. False if it already was: a code works only once (RFC 6749 §4.1.2),
+    /// on any server thanks to the unique index.
+    /// </summary>
+    public static bool MarkCodeAsUsed(string codeId)
+    {
         using (AuthLogic.Disable())
-        using (OperationLogic.AllowSave<GrantEntity>())
+        using (OperationLogic.AllowSave<UsedAuthorizationCodeEntity>())
         {
-            var newGrant = new GrantEntity
+            try
             {
-                User = user.ToLite(),
-                App = app.ToLite(),
-                State = GrantState.Active,
-            };
+                using (var tr = Transaction.ForceNew())
+                {
+                    var limit = Clock.Now - AuthorizationCodeLifetime - TimeSpan.FromMinutes(5);
+                    Database.Query<UsedAuthorizationCodeEntity>().Where(c => c.UsedOn < limit).UnsafeDelete();
 
-            var error = newGrant.FullIntegrityCheck();
-            if (error != null)
-                throw new AuthenticationException(AppGrantsMessage._0HasNoAccessToYourAccountYetGrantItInYourProfileUnderApps1.NiceToString(app,
-                    error.Values.SelectMany(ic => ic.Errors.Values).ToString(", ")));
-
-            return newGrant.Save().ToLite();
+                    new UsedAuthorizationCodeEntity { CodeId = codeId, UsedOn = Clock.Now }.Save();
+                    tr.Commit();
+                    return true;
+                }
+            }
+            catch (UniqueKeyException)
+            {
+                return false;
+            }
         }
     }
 

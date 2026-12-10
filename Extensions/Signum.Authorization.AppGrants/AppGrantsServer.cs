@@ -1,4 +1,11 @@
 using System.Security.Authentication;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Server;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+using static OpenIddict.Server.OpenIddictServerEvents;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Signum.API;
@@ -34,6 +41,95 @@ public static class AppGrantsServer
             return;
 
         AuthTokenServer.ValidateDelegatedRequest = ValidateDelegatedRequest;
+    }
+
+    public const string GrantClaim = "signum_grant";
+    public const string CodeIdClaim = "signum_code_id";
+    internal const string AccessTokenItem = "AppGrants.AccessToken";
+
+    public static TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// Makes this application the OAuth authorization server of its Apps (authorization code flow with PKCE, refresh tokens), with OpenIddict:
+    /// <c>api/connect/authorize</c>, <c>api/connect/token</c> and <c>.well-known/openid-configuration</c>.
+    /// The Apps (clients) are <see cref="AppEntity"/>, the consent is the Grant screen (<c>/appGrants/authorize</c>) and the access token is
+    /// the delegated Signum token. Call it on the services before building the application, and <c>app.UseAuthentication()</c> after <c>UseRouting()</c>.
+    /// </summary>
+    /// <param name="authTokenEncryptionKey">The keys that protect codes and refresh tokens are derived from it, so they survive restarts and work on every server.</param>
+    /// <param name="allowHttp">Only for development: accepts requests without https.</param>
+    public static void AddAppGrantsAuthorizationServer(this IServiceCollection services, string authTokenEncryptionKey, bool allowHttp)
+    {
+        var secret = Encoding.UTF8.GetBytes(authTokenEncryptionKey.DefaultToNull() ?? throw new ArgumentNullException(nameof(authTokenEncryptionKey)));
+        SymmetricSecurityKey DeriveKey(string purpose) =>
+            new SymmetricSecurityKey(Rfc2898DeriveBytes.Pbkdf2(secret, Encoding.UTF8.GetBytes(purpose), 100_000, HashAlgorithmName.SHA256, 32));
+
+        services.AddAuthentication();
+        services.AddOpenIddict().AddServer(options =>
+        {
+            options.SetAuthorizationEndpointUris("api/connect/authorize")
+                .SetTokenEndpointUris("api/connect/token");
+
+            options.AllowAuthorizationCodeFlow()
+                .RequireProofKeyForCodeExchange()
+                .AllowRefreshTokenFlow();
+
+            options.RegisterScopes(Scopes.OfflineAccess);
+
+            options.SetAuthorizationCodeLifetime(AppGrantsLogic.AuthorizationCodeLifetime)
+                .SetRefreshTokenLifetime(RefreshTokenLifetime);
+
+            options.AddEncryptionKey(DeriveKey("Signum.AppGrants.Encryption.v1"))
+                .AddSigningKey(DeriveKey("Signum.AppGrants.Signing.v1"));
+
+            // No OpenIddict stores: the clients are AppEntity, validated by the handlers below
+            options.EnableDegradedMode();
+            options.AddEventHandler<ValidateAuthorizationRequestContext>(b => b.UseInlineHandler(ValidateAuthorizationRequest));
+            options.AddEventHandler<ValidateTokenRequestContext>(b => b.UseInlineHandler(ValidateTokenRequest));
+            options.AddEventHandler<ApplyTokenResponseContext>(b => b.UseInlineHandler(ApplyTokenResponse));
+
+            var aspNetCore = options.UseAspNetCore()
+                .EnableAuthorizationEndpointPassthrough()
+                .EnableTokenEndpointPassthrough();
+
+            if (allowHttp)
+                aspNetCore.DisableTransportSecurityRequirement();
+        });
+    }
+
+    static ValueTask ValidateAuthorizationRequest(ValidateAuthorizationRequestContext context)
+    {
+        var app = AppGrantsLogic.GetActiveApp(context.ClientId);
+        if (app == null)
+            context.Reject(Errors.InvalidClient, "Unknown or suspended client_id");
+        else if (!AppGrantsLogic.IsRegisteredRedirectUrl(app, context.RedirectUri))
+            context.Reject(Errors.InvalidRequest, "The redirect_uri is not registered for this client");
+
+        return default;
+    }
+
+    static ValueTask ValidateTokenRequest(ValidateTokenRequestContext context)
+    {
+        var app = AppGrantsLogic.GetActiveApp(context.ClientId);
+        if (app == null)
+            context.Reject(Errors.InvalidClient, "Unknown or suspended client_id");
+        else if (app.ClientType == AppClientType.Confidential && !AppGrantsLogic.VerifySecret(app, context.Request.ClientSecret))
+            context.Reject(Errors.InvalidClient, "Invalid client_secret");
+        else if (app.ClientType == AppClientType.Public && context.Request.ClientSecret != null)
+            context.Reject(Errors.InvalidClient, "Public clients have no client_secret");
+
+        return default;
+    }
+
+    /// <summary>The access token is the delegated Signum token created by the token endpoint, not OpenIddict's.</summary>
+    static ValueTask ApplyTokenResponse(ApplyTokenResponseContext context)
+    {
+        if (context.Transaction.GetHttpRequest()?.HttpContext.Items[AccessTokenItem] is string signumToken)
+        {
+            context.Response.AccessToken = signumToken;
+            context.Response.ExpiresIn = (long)AppGrantsLogic.MaxDelegatedSession.TotalSeconds;
+        }
+
+        return default;
     }
 
     static void ValidateDelegatedRequest(FilterContext ctx, UserWithClaims user, Lite<Entity> delegation)
