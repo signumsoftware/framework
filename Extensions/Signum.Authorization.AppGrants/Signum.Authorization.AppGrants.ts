@@ -42,7 +42,7 @@ export namespace AppGrantsMessage {
   export const TheApp0IsSuspended: MessageKey = new MessageKey("AppGrantsMessage", "TheApp0IsSuspended");
   export const _0IsNotAValidRedirectUrl: MessageKey = new MessageKey("AppGrantsMessage", "_0IsNotAValidRedirectUrl");
   export const PublicAppsHaveNoSecrets: MessageKey = new MessageKey("AppGrantsMessage", "PublicAppsHaveNoSecrets");
-  export const _0WantsToActOnYourBehalf: MessageKey = new MessageKey("AppGrantsMessage", "_0WantsToActOnYourBehalf");
+  export const _0RequestsAccess: MessageKey = new MessageKey("AppGrantsMessage", "_0RequestsAccess");
   export const Allow: MessageKey = new MessageKey("AppGrantsMessage", "Allow");
   export const Deny: MessageKey = new MessageKey("AppGrantsMessage", "Deny");
   export const GenerateSecret: MessageKey = new MessageKey("AppGrantsMessage", "GenerateSecret");

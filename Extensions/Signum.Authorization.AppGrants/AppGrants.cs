@@ -184,8 +184,8 @@ public enum AppGrantsMessage
     _0IsNotAValidRedirectUrl,
     [Description("Public Apps have no secrets")]
     PublicAppsHaveNoSecrets,
-    [Description("{0} wants to act on your behalf")]
-    _0WantsToActOnYourBehalf,
+    [Description("{0} requests access")]
+    _0RequestsAccess,
     [Description("Allow")]
     Allow,
     [Description("Deny")]

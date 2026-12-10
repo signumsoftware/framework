@@ -22,7 +22,7 @@
   </Type>
   <Type Name="AppGrantsMessage">
     <Member Name="_0IsNotAValidRedirectUrl" Description="{0} ist keine gültige Weiterleitungs-URL: absolut, https (http nur für 127.0.0.1 oder localhost), ohne Fragment" />
-    <Member Name="_0WantsToActOnYourBehalf" Description="{0} möchte in Ihrem Namen handeln" />
+    <Member Name="_0RequestsAccess" Description="{0} möchte Zugriff" />
     <Member Name="Access" Description="Zugriff" />
     <Member Name="Allow" Description="Zulassen" />
     <Member Name="CopyThisSecretNowItWillNotBeShownAgain" Description="Kopieren Sie dieses Geheimnis jetzt, es wird nicht noch einmal angezeigt:" />
