@@ -130,17 +130,16 @@ public static class AppGrantsLogic
     /// <summary>The active App with this OAuth <c>client_id</c>, or null.</summary>
     /// <summary>
     /// The active App with this client_id, or null. With <paramref name="throwError"/>, says why not instead: no client_id,
-    /// an unknown one (listing the client_ids this server has cached, to tell a typo from a stale cache), or a suspended App.
+    /// an unknown one, or a suspended App.
     /// </summary>
     public static AppEntity? GetActiveApp(string? clientId, bool throwError = false)
     {
         if (clientId == null)
             return throwError ? throw new ApplicationException("No client_id in the request") : null;
 
-        var apps = AppsByClientId.Value;
-        var app = apps.TryGetC(clientId);
+        var app = AppsByClientId.Value.TryGetC(clientId);
         if (app == null)
-            return throwError ? throw new ApplicationException($"Unknown client_id '{clientId}'. This server knows {apps.Count} Apps: {apps.Keys.CommaAnd()}") : null;
+            return throwError ? throw new ApplicationException($"Unknown client_id '{clientId}'") : null;
 
         if (app.State != AppState.Active)
             return throwError ? throw new ApplicationException(AppGrantsMessage.TheApp0IsSuspended.NiceToString(app)) : null;
