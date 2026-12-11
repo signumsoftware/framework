@@ -116,6 +116,11 @@ export namespace AzureADAuthenticator {
      Called by registerAzureADAuthenticator, before the router has the chance to change the URL (the response is read and sent synchronously)
   */
   async function handlePopupResponse(): Promise<boolean> {
+    // Only on redirectUri (the root), where the popup lands: MSAL clears the URL of any page it cannot parse, and other pages
+    // can have their own 'state', e.g. the OAuth consent page of Signum.Authorization.AppGrants
+    if (window.location.pathname != AppContext.toAbsoluteUrl("/"))
+      return false;
+
     const hasState = (str: string) => str.length > 1 && new URLSearchParams(str.substring(1)).has("state");
     if (!hasState(window.location.hash) && !hasState(window.location.search))
       return false;
