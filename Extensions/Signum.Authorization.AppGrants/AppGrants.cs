@@ -168,6 +168,15 @@ public class GrantMixin : MixinEntity
     }
 
     public Lite<GrantEntity>? Grant { get; set; }
+
+    /// <summary>Records the Grant of the App that creates the entity, if any.</summary>
+    protected override void PreSaving(PreSavingContext ctx)
+    {
+        if (MainEntity is Entity { IsNew: true } && GrantEntity.Current is { } grant)
+            Grant = grant;
+
+        base.PreSaving(ctx);
+    }
 }
 
 public enum AppGrantsMessage

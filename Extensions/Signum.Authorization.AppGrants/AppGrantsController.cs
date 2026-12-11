@@ -121,7 +121,7 @@ public class AppGrantsController : ControllerBase
     [HttpGet("api/appGrants/authorizeInfo")]
     public AuthorizeInfo GetAuthorizeInfo(string client_id, string redirect_uri)
     {
-        var app = AppGrantsLogic.GetActiveApp(client_id) ?? throw new ApplicationException("Unknown or suspended client_id");
+        var app = AppGrantsLogic.GetActiveApp(client_id, throwError: true)!;
         if (!AppGrantsLogic.IsRegisteredRedirectUrl(app, redirect_uri))
             throw new ApplicationException("The redirect_uri is not registered for this client");
 

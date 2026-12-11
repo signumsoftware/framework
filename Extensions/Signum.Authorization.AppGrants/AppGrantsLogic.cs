@@ -87,15 +87,6 @@ public static class AppGrantsLogic
         AppGraph.Register();
         GrantGraph.Register();
 
-        sb.Schema.EntityEventsGlobal.PreSaving += (entity, ctx) =>
-        {
-            if (entity.IsNew && GrantEntity.Current is { } grant && MixinDeclarations.IsDeclared(entity.GetType(), typeof(GrantMixin)))
-            {
-                entity.Mixin<GrantMixin>().Grant = grant;
-                ctx.InvalidateGraph();
-            }
-        };
-
         AppsByClientId = sb.GlobalLazy(() => Database.Query<AppEntity>().ToFrozenDictionaryEx(a => a.ClientId, StringComparer.OrdinalIgnoreCase),
             new InvalidateWith(typeof(AppEntity)));
 
@@ -137,8 +128,25 @@ public static class AppGrantsLogic
         grantRole == null ? userRole : AuthLogic.GetOrCreateTrivialMergeRole(MergeStrategy.Intersection, [userRole, grantRole]);
 
     /// <summary>The active App with this OAuth <c>client_id</c>, or null.</summary>
-    public static AppEntity? GetActiveApp(string? clientId) =>
-        clientId != null && AppsByClientId.Value.TryGetC(clientId) is { State: AppState.Active } app ? app : null;
+    /// <summary>
+    /// The active App with this client_id, or null. With <paramref name="throwError"/>, says why not instead: no client_id,
+    /// an unknown one (listing the client_ids this server has cached, to tell a typo from a stale cache), or a suspended App.
+    /// </summary>
+    public static AppEntity? GetActiveApp(string? clientId, bool throwError = false)
+    {
+        if (clientId == null)
+            return throwError ? throw new ApplicationException("No client_id in the request") : null;
+
+        var apps = AppsByClientId.Value;
+        var app = apps.TryGetC(clientId);
+        if (app == null)
+            return throwError ? throw new ApplicationException($"Unknown client_id '{clientId}'. This server knows {apps.Count} Apps: {apps.Keys.CommaAnd()}") : null;
+
+        if (app.State != AppState.Active)
+            return throwError ? throw new ApplicationException(AppGrantsMessage.TheApp0IsSuspended.NiceToString(app)) : null;
+
+        return app;
+    }
 
     /// <summary>The user's active Grant for the App, or null.</summary>
     public static GrantInfo? GetActiveGrant(Lite<AppEntity> app, Lite<UserEntity> user) =>
