@@ -72,7 +72,7 @@ public class AzureB2CClaimsAutoCreateUserContext : AzureClaimsAutoCreateUserCont
     public override string UserName => GetClaim("emails");
     public override string? EmailAddress => GetClaim("emails");
 
-    public override string? FullName => TryGetClaim("name") ?? " ".Combine(FirstName, LastName);
+    public override string? FullName => TryGetClaim("name");
     public override string FirstName => GetClaim("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname");
     public override string LastName => GetClaim("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname");
 
