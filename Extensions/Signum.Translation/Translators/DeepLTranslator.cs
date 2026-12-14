@@ -31,7 +31,7 @@ public class DeepLTranslator : ITranslator
             return null;
         }
 
-        using (Translator translator = new Translator(apiKey))
+        using (DeepLClient translator = new DeepLClient(apiKey))
         {
             if (sourceLanguages == null)
                 sourceLanguages = (await translator.GetSourceLanguagesAsync()).ToList();
