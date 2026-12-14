@@ -280,7 +280,7 @@ public class WordTemplateParser : ITemplateParser
                             }
                         case "elseif":
                             {
-                                var ifn = PeekBlock<IfNode>();
+                                var ifn = PeekBlock<IfNode>(matchNode);
                                 if (ifn != null)
                                 {
                                     var cond = TemplateUtils.ParseCondition(expr, variable, this);
@@ -292,7 +292,7 @@ public class WordTemplateParser : ITemplateParser
                             }
                         case "else":
                             {
-                                var an = PeekBlock<IfNode>();
+                                var an = PeekBlock<IfNode>(matchNode);
                                 if (an != null)
                                 {
                                     an.ElseToken = matchNode;
@@ -301,7 +301,7 @@ public class WordTemplateParser : ITemplateParser
                             }
                         case "endif":
                             {
-                                var ifn = PopBlock<IfNode>();
+                                var ifn = PopBlock<IfNode>(matchNode);
                                 if (ifn != null)
                                 {
                                     ifn.EndIfToken = matchNode;
@@ -324,7 +324,7 @@ public class WordTemplateParser : ITemplateParser
                             }
                         case "endforeach":
                             {
-                                var fn = PopBlock<ForeachNode>();
+                                var fn = PopBlock<ForeachNode>(matchNode);
                                 if (fn != null)
                                 {
                                     fn.EndForeachToken = matchNode;
@@ -361,12 +361,72 @@ public class WordTemplateParser : ITemplateParser
 
         return new Disposable(() =>
         {
-            if (!stack.IsEmpty())
-                AddError(true, "Missing {0}".FormatWith(stack.ToString(a =>
-                a is IfNode ? "@endif" :
-                a is ForeachNode ? "@endforeach" :
-                throw new UnexpectedValueException(a), ", ")));
+            //One error for every block left open, naming its opening token and where it is: a document can
+            //have several @if with the same condition, and "Missing @endif" alone does not say which one.
+            foreach (var block in stack)
+            {
+                var (token, end) =
+                    block is IfNode ifn ? (ifn.IfToken, "@endif") :
+                    block is ForeachNode fn ? (fn.ForeachToken, "@endforeach") :
+                    throw new UnexpectedValueException(block);
+
+                AddError(true, $"Missing {end} for {token.Match.Value}{WhereIs(token)}");
+            }
+
+            //Already reported: the next part (header, footer...) starts with an empty stack instead of
+            //failing with "Stack should be empty".
+            stack.Clear();
         });
+    }
+
+    /// <summary>
+    /// The nearest text around a token, to find it in the document: the rest of its own paragraph, or else
+    /// the closest paragraphs with text, skipping the empty ones that usually surround a block token.
+    /// </summary>
+    static string WhereIs(MatchNode token)
+    {
+        var np = token.NodeProvider;
+        var paragraph = ((OpenXmlElement)token).Follow(a => a.Parent).FirstOrDefault(np.IsParagraph);
+        var root = ((OpenXmlElement)token).Follow(a => a.Parent).Last();
+
+        string? before, after;
+        if (paragraph == null)
+        {
+            before = token.Before()?.InnerText.Trim();
+            after = token.After()?.InnerText.Trim();
+        }
+        else
+        {
+            var paragraphs = root.Descendants().Where(np.IsParagraph).ToList();
+            var index = paragraphs.IndexOf(paragraph);
+
+            //The rest of the token's own paragraph, in reading order.
+            string? Own(Func<OpenXmlElement, OpenXmlElement?> sibling, bool reverse)
+            {
+                var texts = new List<string>();
+                for (var e = sibling(token); e != null; e = sibling(e))
+                    texts.Add(e.InnerText);
+
+                if (reverse)
+                    texts.Reverse();
+                var text = texts.ToString("").Trim();
+                return text.HasText() ? text : null;
+            }
+
+            before = Own(e => e.PreviousSibling(), reverse: true) ??
+                paragraphs.Take(index).Reverse().Select(p => p.InnerText.Trim()).FirstOrDefault(t => t.HasText());
+            after = Own(e => e.NextSibling(), reverse: false) ??
+                paragraphs.Skip(index + 1).Select(p => p.InnerText.Trim()).FirstOrDefault(t => t.HasText());
+        }
+
+        //The end of the text before is the part next to the token.
+        before = before is { Length: > 60 } ? "…" + before.Substring(before.Length - 59) : before;
+
+        return
+            before.HasText() && after.HasText() ? $" (between \"{before}\" and \"{after.Etc(60)}\")" :
+            before.HasText() ? $" (after \"{before}\")" :
+            after.HasText() ? $" (before \"{after.Etc(60)}\")" :
+            "";
     }
 
     void PushBlock(BlockContainerNode node)
@@ -375,18 +435,18 @@ public class WordTemplateParser : ITemplateParser
         Variables = new ScopedDictionary<string, ValueProviderBase>(Variables);
     }
 
-    T? PopBlock<T>() where T : BlockContainerNode
+    T? PopBlock<T>(MatchNode token) where T : BlockContainerNode
     {
         if (stack.IsEmpty())
         {
-            AddError(true, "No {0} has been opened".FormatWith(BlockContainerNode.UserString(typeof(T))));
+            AddError(true, "{0} without @{1}{2}".FormatWith(token.Match.Value, BlockContainerNode.UserString(typeof(T)), WhereIs(token)));
             return null;
         }
 
         BlockContainerNode n = stack.Pop();
         if (n == null || !(n is T))
         {
-            AddError(true, "Unexpected '{0}'".FormatWith(BlockContainerNode.UserString(n?.GetType())));
+            AddError(true, "{0} belongs to an @{1}, but the block open at that point is an @{2}{3}".FormatWith(token.Match.Value, BlockContainerNode.UserString(typeof(T)), BlockContainerNode.UserString(n?.GetType()), WhereIs(token)));
             return null;
         }
 
@@ -394,18 +454,18 @@ public class WordTemplateParser : ITemplateParser
         return (T)n;
     }
 
-    T? PeekBlock<T>() where T : BlockContainerNode
+    T? PeekBlock<T>(MatchNode token) where T : BlockContainerNode
     {
         if (stack.IsEmpty())
         {
-            AddError(true, "No {0} has been opened".FormatWith(BlockContainerNode.UserString(typeof(T))));
+            AddError(true, "{0} without @{1}{2}".FormatWith(token.Match.Value, BlockContainerNode.UserString(typeof(T)), WhereIs(token)));
             return null;
         }
 
         BlockContainerNode n = stack.Peek();
         if (n == null || !(n is T))
         {
-            AddError(true, "Unexpected '{0}'".FormatWith(BlockContainerNode.UserString(n?.GetType())));
+            AddError(true, "{0} belongs to an @{1}, but the block open at that point is an @{2}{3}".FormatWith(token.Match.Value, BlockContainerNode.UserString(typeof(T)), BlockContainerNode.UserString(n?.GetType()), WhereIs(token)));
             return null;
         }
 
