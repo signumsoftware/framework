@@ -78,6 +78,7 @@ export namespace LoginAuthMessage {
   export const LoginWith0: MessageKey = new MessageKey("LoginAuthMessage", "LoginWith0");
   export const SignInWithMicrosoft: MessageKey = new MessageKey("LoginAuthMessage", "SignInWithMicrosoft");
   export const InvalidTokenDate0: MessageKey = new MessageKey("LoginAuthMessage", "InvalidTokenDate0");
+  export const YourSessionHasExpiredPleaseLogInAgain: MessageKey = new MessageKey("LoginAuthMessage", "YourSessionHasExpiredPleaseLogInAgain");
   export const SignUpWithAzureB2C: MessageKey = new MessageKey("LoginAuthMessage", "SignUpWithAzureB2C");
   export const SignInWithAzureB2C: MessageKey = new MessageKey("LoginAuthMessage", "SignInWithAzureB2C");
   export const LoginWithAzureB2C: MessageKey = new MessageKey("LoginAuthMessage", "LoginWithAzureB2C");
@@ -148,7 +149,7 @@ export namespace UserOperation {
   export const Save : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Save");
   export const Reactivate : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Reactivate");
   export const Deactivate : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Deactivate");
-  export const AutoDeactivate : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.AutoDeactivate");
+  export const MakeDormant : Operations.ExecuteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.MakeDormant");
   export const Delete : Operations.DeleteSymbol<UserEntity> = registerSymbol("Operation", "UserOperation.Delete");
 }
 
@@ -157,7 +158,7 @@ export type UserState =
   "New" |
   "Active" |
   "Deactivated" |
-  "AutoDeactivate";
+  "Dormant";
 
 export namespace UserTypeCondition {
   export const DeactivatedUsers : Rules.TypeConditionSymbol = registerSymbol("TypeCondition", "UserTypeCondition.DeactivatedUsers");

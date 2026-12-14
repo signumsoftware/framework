@@ -359,7 +359,7 @@
     <Member Name="error" Description="Fehler" />
     <Member Name="executed" Description="Ausgeführt" />
     <Member Name="find" Description="Finden" />
-    <Member Name="groupByThisColumn" Description="Gruppieren nach dieser Spalte" />
+    <Member Name="groupByThisColumn" Description="Nach dieser Spalte gruppieren" />
     <Member Name="groupResults" Description="Resultate der Gruppe" />
     <Member Name="hideFilters" Description="Filter ausblenden" />
     <Member Name="insertColumn" Description="Spalte einfügen" />
@@ -615,59 +615,49 @@
     <Member Name="YoureTryingToCloseAnEntityWithChanges" Description="Sie versuchen, eine Entität mit Änderungen zu schließen" />
   </Type>
   <Type Name="SearchHelpMessage">
-    <Member Name="AllowToSelectMultipleValues" Description="Ermöglicht die Auswahl mehrerer Werte." />
-    <Member Name="AnyNewColumnShouldEitherBeAnAggregate0OrItWillBeConsideredANewGroupKey1" Description="Jede neue Spalte sollte entweder ein Aggregat {0} sein oder als neuer Gruppenschlüssel {1} betrachtet werden." />
-    <Member Name="AQueryExpressionCouldBeAnyColumnOfThe" Description="Ein Abfrageausdruck kann eine beliebige Spalte des" />
-    <Member Name="AQueryExpressionCouldBeAnyFieldOfThe" Description="Ein Abfrageausdruck kann ein beliebiges Feld des" />
+    <Member Name="AnyColumnOfTheQuery0Like1AnyFieldOfThe2YouSeeWhenYouClickThe3IconOrAFieldOfARelatedEntity" Description="Eine beliebige Spalte der Abfrage {0} (z. B. {1}), ein beliebiges Feld von {2}, das Sie sehen, wenn Sie auf das Symbol {3} klicken, oder ein Feld einer verknüpften Entität." />
+    <Member Name="AnyFieldOfThe0Like1AnyOtherFieldYouSeeWhenYouOpenA0WithThe2IconOrAFieldOfARelatedEntity" Description="Ein beliebiges Feld von {0} (z. B. {1}), jedes andere Feld, das Sie sehen, wenn Sie einen Eintrag über das Symbol {2} öffnen, oder ein Feld einer verknüpften Entität." />
+    <Member Name="AnyNewColumnShouldEitherBeAnAggregate0OrItWillBeConsideredANewGroupKey1" Description="Jede neue Spalte sollte ein Aggregat {0} sein, sonst wird sie als neuer Gruppierungsschlüssel {1} behandelt." />
     <Member Name="Ascending" Description="Aufsteigend" />
-    <Member Name="CanBeUsedAsTheFirstItemCountsTheNumberOfRowsOnEachGroup" Description="Kann als erstes Element verwendet werden und zählt die Anzahl der Zeilen in jeder Gruppe." />
+    <Member Name="CanBeUsedAsTheFirstItemCountsTheNumberOfRowsOnEachGroup" Description="Kann als erstes Element verwendet werden und zählt die Zeilen jeder Gruppe." />
     <Member Name="ChangeColumns" Description="Spalten ändern" />
-    <Member Name="ClickOnThe0ButtonToOpenTheAdvancedFiltersThisWillAllowYouCreateComplexFiltersManuallyBySelectingThe1OfTheEntityOrARelatedEntitiesAComparison2AndA3ToCompare" Description="Klicken Sie auf die Schaltfläche {0}, um die erweiterten Filter zu öffnen, dies ermöglicht es Ihnen, komplexe Filter manuell zu erstellen, indem Sie den {1} der Entität (oder einer verwandten Entität), eine Vergleichs{2} und eine {3} zum Vergleichen auswählen." />
+    <Member Name="ClickOnThe0ButtonToOpenTheAdvancedFiltersThisWillAllowYouCreateComplexFiltersManuallyBySelectingThe1OfTheEntityOrARelatedEntitiesAComparison2AndA3ToCompare" Description="Klicken Sie auf die Schaltfläche {0}, um die erweiterten Filter zu öffnen. Dort können Sie komplexe Filter erstellen, indem Sie ein {1} der Entität (oder einer verknüpften Entität), einen {2} für den Vergleich und einen {3} auswählen." />
     <Member Name="ColumnHeader" Description="Spaltenüberschrift" />
-    <Member Name="CurrentlyWeAreInTheQuery0GroupedBy1YouCanOpenAGroupByClickingThe2IconOrDoing3InTheRowButNotInALink" Description="Derzeit befinden wir uns in der Abfrage {0}, gruppiert nach {1}, Sie können eine Gruppe öffnen, indem Sie auf das {2}-Symbol klicken oder {3} in der Zeile ausführen (aber nicht in einem Link!)." />
-    <Member Name="CurrentlyWeAreInTheQuery0YouCanOpenA1ByClickingThe2IconOrDoing3InTheRowButNotInALink" Description="Derzeit befinden wir uns in der Abfrage {0}, Sie können eine {1} öffnen, indem Sie auf das {2}-Symbol klicken oder {3} in der Zeile ausführen (aber nicht in einem Link!)." />
+    <Member Name="CurrentlyWeAreInTheQuery0GroupedBy1YouCanOpenAGroupByClickingThe2IconOrDoing3InTheRowButNotInALink" Description="Sie befinden sich in der Abfrage {0}, gruppiert nach {1}. Sie können eine Gruppe öffnen, indem Sie auf das Symbol {2} klicken oder per {3} auf die Zeile (aber nicht auf einen Link!)." />
+    <Member Name="CurrentlyWeAreInTheQuery0YouCanOpenA1ByClickingThe2IconOrDoing3InTheRowButNotInALink" Description="Sie befinden sich in der Abfrage {0}. Sie können einen Eintrag ({1}) öffnen, indem Sie auf das Symbol {2} klicken oder per {3} auf die Zeile (aber nicht auf einen Link!)." />
     <Member Name="Descending" Description="Absteigend" />
-    <Member Name="Doing0InTheRowWillSelectTheEntityAndCloseTheModalAutomaticallyAlternativelyYouCanSelectOneEntityAndClickOK" Description="Wenn Sie {0} in der Zeile ausführen, wird die Entität ausgewählt und das Modal automatisch geschlossen, alternativ können Sie eine Entität auswählen und auf OK klicken." />
-    <Member Name="DoubleClick" Description="Doppelklicken Sie auf" />
+    <Member Name="Doing0InTheRowWillSelectTheEntityAndCloseTheModalAutomaticallyAlternativelyYouCanSelectOneEntityAndClickOK" Description="Ein {0} auf eine Zeile wählt die Entität aus und schließt den Dialog. Alternativ können Sie eine Entität auswählen und auf OK klicken." />
+    <Member Name="DoubleClick" Description="Doppelklick" />
     <Member Name="EditColumn" Description="Spalte bearbeiten" />
-    <Member Name="EqualsDistinctGreaterThan" Description="Gleich, Unterscheidbar, GrößerAls." />
-    <Member Name="Etc" Description="etc..." />
-    <Member Name="FinallyYouCanStopGroupingBy0InAColumnHeaderAndSelect1" Description="Schließlich können Sie die Gruppierung beenden, indem Sie in einer Spaltenüberschrift {0} und {1}" />
-    <Member Name="GroupByThisColumn" Description="Gruppieren nach dieser Spalte" />
+    <Member Name="FinallyYouCanStopGroupingBy0InAColumnHeaderAndSelect1" Description="Schließlich können Sie die Gruppierung per {0} auf eine Spaltenüberschrift und Auswahl von {1} beenden." />
+    <Member Name="GroupByThisColumn" Description="Nach dieser Spalte gruppieren" />
     <Member Name="GroupedBy" Description="Gruppiert nach" />
-    <Member Name="GroupHelp" Description="Gruppen-Hilfe" />
-    <Member Name="GroupingResultsByOneOrMoreColumn" Description="Gruppieren von Ergebnissen nach einer (oder mehreren) Spalten" />
-    <Member Name="IconOrAnyRelatedEntity" Description="Symbol) oder eine verwandte Entität." />
+    <Member Name="GroupHelp" Description="Hilfe zur Gruppierung" />
+    <Member Name="GroupingResultsByOneOrMoreColumn" Description="Ergebnisse nach einer (oder mehreren) Spalten gruppieren" />
     <Member Name="InsertColumn" Description="Spalte einfügen" />
     <Member Name="InSql" Description="in SQL" />
-    <Member Name="Like" Description="wie" />
-    <Member Name="OnceGroupingYouCanFilterNormallyOrUsingAggregatesAsTheField0" Description="Nach der Gruppierung können Sie normal filtern oder Aggregate als Feld verwenden ({0})." />
-    <Member Name="OrAnyOtherFieldThatYouSeeInThe" Description="oder ein anderes Feld, das Sie in der" />
-    <Member Name="OrAnyOtherFieldThatYouSeeInTheProjectWhenYouClick" Description="oder ein anderes Feld, das im Projekt angezeigt wird, wenn Sie auf" />
-    <Member Name="OrderingResults" Description="Sortierung der Ergebnisse" />
-    <Member Name="Rearrange" Description="umordnen" />
-    <Member Name="RemoveColumn" Description="Spalte entfernen" />
+    <Member Name="OnceGroupingYouCanFilterNormallyOrUsingAggregatesAsTheField0" Description="Nach dem Gruppieren können Sie normal filtern oder Aggregate als Feld verwenden ({0})." />
+    <Member Name="OrderingResults" Description="Ergebnisse sortieren" />
+    <Member Name="Rearrange" Description="umsortieren" />
+    <Member Name="RemoveColumn" Description="Spalte löschen" />
     <Member Name="RestoreDefaultColumns" Description="Standard-Spalten wiederherstellen" />
     <Member Name="RightClick" Description="Rechtsklick" />
     <Member Name="RightClicking" Description="Rechtsklick" />
-    <Member Name="SearchControl" Description="Suchekomponente" />
+    <Member Name="SearchControl" Description="Suchkomponente" />
     <Member Name="SearchHelp" Description="Suchhilfe" />
-    <Member Name="Shift" Description="Umschalttaste" />
-    <Member Name="The0IsVeryPowerfulButCanBeIntimidatingTakeSomeTimeToLearnHowToUseItWillBeWorthIt" Description="Die {0} ist sehr mächtig, kann aber auch einschüchternd sein. Nehmen Sie sich etwas Zeit, um zu lernen, wie man es benutzt... wird es wert sein!" />
+    <Member Name="Shift" Description="Umschalt" />
+    <Member Name="The0IsVeryPowerfulButCanBeIntimidatingTakeSomeTimeToLearnHowToUseItWillBeWorthIt" Description="Die {0} ist sehr leistungsfähig, wirkt anfangs aber vielleicht komplex. Nehmen Sie sich ein paar Minuten Zeit, sie kennenzulernen – es lohnt sich!" />
     <Member Name="TheBasics" Description="Die Grundlagen" />
-    <Member Name="TheOperationThatWillBeUsedToCompareThe" Description="Die Operation, die für den Vergleich der" />
-    <Member Name="TheValueThatWillBeComparedWithThe" Description="Der Wert, der mit dem" />
-    <Member Name="TrickYouCan0OnA1AndChoose2ToQuicklyFilterByThisColumnEvenMoreYouCan3ToFilterByThis4Directly" Description="Trick: Sie können auf eine {1} {0} und {2} auswählen, um schnell nach dieser Spalte zu filtern. Darüber hinaus können Sie direkt nach diesem {4} filtern {3}." />
-    <Member Name="TypicallyHasTheSameTypeAsTheFieldButSomeOperatorsLike" Description="hat in der Regel den gleichen Typ wie das Feld, aber einige Operatoren mögen" />
-    <Member Name="WhenInsertingTheNewColumnWillBeAddedBeforeOrAfterTheSelectedColumnDependingWhereYou0" Description="Beim Einfügen wird die neue Spalte vor oder nach der ausgewählten Spalte hinzugefügt, je nachdem, wo Sie {0}." />
-    <Member Name="WhenYouClick" Description="Wenn Sie auf" />
-    <Member Name="WithThe" Description="mit dem" />
-    <Member Name="YouAreEditingAColumnLetMeExplainWhatEachFieldDoes" Description="Sie bearbeiten eine Spalte, lassen Sie mich erklären, was jedes Feld tut:" />
-    <Member Name="YouAreNotLimitedToTheColumnsYouSeeTheDefaultColumnsCanBeChangedBy0InAColumnHeaderAndThenSelect123" Description="Sie sind nicht auf die Spalten beschränkt, die Sie sehen! Die Standardspalten können geändert werden, indem Sie in einer Spaltenüberschrift {0} und dann {1}, {2} oder {3} auswählen." />
-    <Member Name="YouCanAlso0TheColumnsByDraggingAndDroppingThemToAnotherPosition" Description="Sie können die Spalten auch {0} durch Ziehen und Ablegen an eine andere Position verschieben." />
-    <Member Name="YouCanGroupResultsBy0InAColumnHeaderAndSelecting1AllTheColumnsWillDisappearExceptTheSelectedOneAndAnAggregationColumnTypically2" Description="Sie können die Ergebnisse nach {0} in einer Spaltenüberschrift gruppieren und {1} auswählen. Alle Spalten werden ausgeblendet, mit Ausnahme der ausgewählten Spalte und einer Versammlungsspalte (in der Regel {2})." />
-    <Member Name="YouCanOrderResultsByClickingInAColumnHeaderDefaultOrderingIs0AndByClickingAgainItChangesTo1YouCanOrderByMoreThanOneColumnIfYouKeep2DownWhenClickingOnTheColumnsHeader" Description="Sie können die Ergebnisse ordnen, indem Sie in eine Spaltenüberschrift klicken. Die Standardreihenfolge ist {0} und durch erneutes Klicken ändert sie sich zu {1}. Sie können nach mehr als einer Spalte ordnen, wenn Sie beim Klicken auf die Spaltenüberschrift {2} gedrückt halten." />
-    <Member Name="YouCanUseThePreparedFiltersOnTheTopToQuicklyFindThe0YouAreLookingFor" Description="Sie können die vorbereiteten Filter oben verwenden, um schnell den gesuchten {0} zu finden." />
+    <Member Name="TheOperationUsedToCompareThe0WithThe1Like2" Description="Die Operation, mit der das {0} mit dem {1} verglichen wird, z. B. {2}." />
+    <Member Name="TheValueThe0IsComparedWithItUsuallyHasTheSameTypeAsTheFieldButSomeOperatorsLike1And2AllowSelectingMultipleValues" Description="Der Wert, mit dem das {0} verglichen wird. Er hat in der Regel denselben Typ wie das Feld, aber einige Operatoren wie {1} und {2} erlauben die Auswahl mehrerer Werte." />
+    <Member Name="TrickYouCan0OnA1AndChoose2ToQuicklyFilterByThisColumnEvenMoreYouCan3ToFilterByThis4Directly" Description="Tipp: Per {0} auf eine {1} und Auswahl von {2} filtern Sie schnell nach dieser Spalte. Per {3} auf eine Zelle können Sie auch direkt nach ihrem {4} filtern." />
+    <Member Name="WhenInsertingTheNewColumnWillBeAddedBeforeOrAfterTheSelectedColumnDependingWhereYou0" Description="Beim Einfügen wird die neue Spalte vor oder nach der ausgewählten Spalte eingefügt, je nachdem, wo Sie den {0} ausführen." />
+    <Member Name="YouAreEditingAColumnLetMeExplainWhatEachFieldDoes" Description="Sie bearbeiten eine Spalte. Hier sehen Sie, was jedes Feld bewirkt:" />
+    <Member Name="YouAreNotLimitedToTheColumnsYouSeeTheDefaultColumnsCanBeChangedBy0InAColumnHeaderAndThenSelect123" Description="Sie sind nicht auf die sichtbaren Spalten beschränkt! Per {0} auf eine Spaltenüberschrift und Auswahl von {1}, {2} oder {3} können Sie die Standardspalten ändern." />
+    <Member Name="YouCanAlso0TheColumnsByDraggingAndDroppingThemToAnotherPosition" Description="Sie können die Spalten auch {0}, indem Sie sie per Drag &amp; Drop an eine andere Position ziehen." />
+    <Member Name="YouCanGroupResultsBy0InAColumnHeaderAndSelecting1AllTheColumnsWillDisappearExceptTheSelectedOneAndAnAggregationColumnTypically2" Description="Sie können die Ergebnisse per {0} auf eine Spaltenüberschrift und Auswahl von {1} gruppieren. Alle Spalten werden ausgeblendet, außer der ausgewählten Spalte und einer Aggregatspalte (in der Regel {2})." />
+    <Member Name="YouCanOrderResultsByClickingInAColumnHeaderDefaultOrderingIs0AndByClickingAgainItChangesTo1YouCanOrderByMoreThanOneColumnIfYouKeep2DownWhenClickingOnTheColumnsHeader" Description="Sie können die Ergebnisse sortieren, indem Sie auf eine Spaltenüberschrift klicken. Die Standardreihenfolge ist {0}, ein erneuter Klick ändert sie in {1}. Um nach mehreren Spalten zu sortieren, halten Sie beim Klicken auf die Spaltenüberschriften {2} gedrückt." />
+    <Member Name="YouCanUseThePreparedFiltersOnTheTopToQuicklyFindThe0YouAreLookingFor" Description="Mit den vorbereiteten Filtern oben finden Sie schnell den gesuchten Eintrag ({0})." />
   </Type>
   <Type Name="SearchMessage">
     <Member Name="_01of2Results_N" Description="{0} - {1} von {2} Ergebnis[sen]." />

@@ -106,6 +106,8 @@
     <Member Name="None" Description="Keine" />
   </Type>
   <Type Name="AuthTokenConfigurationEmbedded" Description="Auth-token-Konfiguration">
+    <Member Name="MaxIdleTime" Description="Maximale Inaktivität" />
+    <Member Name="MaxSessionDuration" Description="Maximale Sitzungsdauer" />
     <Member Name="RefreshAnyTokenPreviousTo" Description="Aktualisieren Sie alle Token bis zu" />
     <Member Name="RefreshTokenEvery" Description="Aktualisieren Sie jeden Token" />
   </Type>
@@ -185,6 +187,7 @@
     <Member Name="UserNameMustHaveAValue" Description="Sie müssen den Benutzernamen eingeben" />
     <Member Name="WeHaveSentYouAnEmailToResetYourPassword" Description="Wir haben Ihnen eine E-Mail mit einem Link geschickt, mit dem Sie Ihr Passwort zurücksetzen können." />
     <Member Name="YouMustChangeYourPasswordBeforeContinuing" Description="Sie müssen Ihr Passwort ändern, bevor Sie fortfahren" />
+    <Member Name="YourSessionHasExpiredPleaseLogInAgain" Description="Ihre Sitzung ist abgelaufen, bitte melden Sie sich erneut an" />
   </Type>
   <Type Name="MergeStrategy" Description="Zusammenführstrategie">
     <Member Name="Intersection" Description="Schnittmenge" />
@@ -353,17 +356,17 @@
     <Member Name="UserIsNotActive" Description="Benutzer ist nicht aktiv" />
   </Type>
   <Type Name="UserOperation">
-    <Member Name="AutoDeactivate" Description="Automatisch deaktivieren" />
     <Member Name="Create" Description="Erstellen" />
     <Member Name="Deactivate" Description="Deaktivieren" />
     <Member Name="Delete" Description="Löschen" />
+    <Member Name="MakeDormant" Description="Ruhend setzen" />
     <Member Name="Reactivate" Description="Reaktivieren" />
     <Member Name="Save" Description="Speichern" />
   </Type>
   <Type Name="UserState" Description="Benutzerstatus">
     <Member Name="Active" Description="Aktiv" />
-    <Member Name="AutoDeactivate" Description="Automatisch deaktivieren" />
     <Member Name="Deactivated" Description="Deaktiviert" />
+    <Member Name="Dormant" Description="Ruhend" />
     <Member Name="New" Description="Neu" />
   </Type>
   <Type Name="UserTicketEntity" Description="Benutzerticket" PluralDescription="Benutzertickets" Gender="n">

@@ -48,7 +48,7 @@ public class UserEntity : Entity, IEmailOwnerEntity, IUserEntity
     {
         if (pi.Name == nameof(State))
         {
-            if (DisabledOn != null && State is not (UserState.Deactivated or UserState.AutoDeactivate))
+            if (DisabledOn != null && State is not (UserState.Deactivated or UserState.Dormant))
                 return AuthAdminMessage.TheUserStateMustBeDisabled.NiceToString();
         }
 
@@ -95,7 +95,7 @@ public enum UserState
     New = -1,
     Active,
     Deactivated,
-    AutoDeactivate, // manuall reactivate, new button und deactivatead is hidden in ui, über logic cann autodeactivated
+    Dormant, // exists but cannot log in: deactivated by AD sync, or created without a login yet. Reactivated by logic, unlike Deactivated (manual)
 }
 
 [AutoInit]
@@ -105,7 +105,7 @@ public static class UserOperation
     public static ExecuteSymbol<UserEntity> Save;
     public static ExecuteSymbol<UserEntity> Reactivate;
     public static ExecuteSymbol<UserEntity> Deactivate;
-    public static ExecuteSymbol<UserEntity> AutoDeactivate;
+    public static ExecuteSymbol<UserEntity> MakeDormant;
     public static DeleteSymbol<UserEntity> Delete;
 }
 

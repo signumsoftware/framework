@@ -13,6 +13,9 @@ export interface EnumCheckboxListProps<V extends string> extends LineBaseProps<M
   columnCount?: number;
   columnWidth?: number;
   avoidFieldSet?: boolean | HeaderType;
+  elementsHtmlAttributes?: React.HTMLAttributes<HTMLDivElement>;
+  /** Rendered under an option while it is checked, outside its label. */
+  onRenderFollowUp?: (val: V) => React.ReactNode;
   ref?: React.Ref<EnumCheckboxListController<V>>
 }
 
@@ -48,6 +51,7 @@ export const EnumCheckboxList: <V extends string>(props: EnumCheckboxListProps<V
   genericMemo(function EnumCheckboxList<V extends string>(props: EnumCheckboxListProps<V>) {
     const c = useController<EnumCheckboxListController<V>, EnumCheckboxListProps<V>, MList<V>>(EnumCheckboxListController, props);
     const p = c.props;
+    const baseId = React.useId();
 
     if (c.isHidden)
       return null;
@@ -88,26 +92,44 @@ export const EnumCheckboxList: <V extends string>(props: EnumCheckboxListProps<V
       var listCtx = mlistItemContext(p.ctx);
 
       return (
-        <div className="sf-checkbox-elements" style={getColumnStyle()}>
+        <div {...p.elementsHtmlAttributes}
+          className={classes("sf-checkbox-elements", c.mandatoryClass, p.elementsHtmlAttributes?.className)}
+          style={{ ...p.elementsHtmlAttributes?.style, ...getColumnStyle() }}>
           {data.map((val, i) => {
-            var controlId = React.useId();
+            //Not useId: the number of options changes when a value outside of data is unchecked.
+            var controlId = baseId + "-" + val;
             var ectx = listCtx.firstOrNull(ec => ec.value == val);
             var oldCtx = p.ctx.previousVersion == null || p.ctx.previousVersion.value == null ? null :
               listCtx.firstOrNull(el => el.previousVersion?.value == val);
+            var checked = p.ctx.value.some(mle => mle.element == val);
+            var followUp = checked ? p.onRenderFollowUp?.(val) : undefined;
 
-            return (
-              <label className="sf-checkbox-element" key={val} htmlFor={controlId}>
+            var label = (
+              <label className={p.onRenderFollowUp ? undefined : "sf-checkbox-element"} key={val} htmlFor={controlId}>
                 {getTimeMachineCheckboxIcon({ newCtx: ectx, oldCtx: oldCtx, type: ti })}
                 <input type="checkbox"
                   id={controlId}
                   className="form-check-input"
-                  checked={p.ctx.value.some(mle => mle.element == val)}
+                  checked={checked}
                   disabled={p.ctx.readOnly}
                   name={val}
                   onChange={e => c.handleOnChange(e, val)} />
                 &nbsp;
                 <span>{ti.members[val].niceName}</span>
-            </label>);
+              </label>
+            );
+
+            if (!p.onRenderFollowUp)
+              return label;
+
+            //The follow-up has controls of its own, so it can not go inside the label. The div is there for
+            //every option, checked or not, so that checking one does not remount its checkbox.
+            return (
+              <div className="sf-checkbox-element" key={val}>
+                {label}
+                {followUp}
+              </div>
+            );
           })}
         </div>
       );

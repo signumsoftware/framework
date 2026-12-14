@@ -65,10 +65,10 @@ public static class AzureADLogic
                         if (u.State == UserState.Active && isEnabledDictionary.TryGetS(oid!.Value) != true)
                         {
                             stc.StringBuilder.AppendLine($"User {u.Id} ({u.UserName}) with OID {u.ExternalId} has been deactivated in Azure AD");
-                            u.Execute(UserOperation.AutoDeactivate);
+                            u.Execute(UserOperation.MakeDormant);
                         }
 
-                        if (u.State == UserState.AutoDeactivate && isEnabledDictionary.TryGetS(oid!.Value) == true)
+                        if (u.State == UserState.Dormant && isEnabledDictionary.TryGetS(oid!.Value) == true)
                         {
                             stc.StringBuilder.AppendLine($"User {u.Id} ({u.UserName}) with OID {u.ExternalId} has been reactivated in Azure AD");
                             u.Execute(UserOperation.Reactivate);

@@ -4,6 +4,19 @@ namespace Signum.Entities.Validation;
 
 public static class Validator
 {
+    /// <summary>
+    /// What PropertyValidation puts between the errors of a property that reports several independent ones
+    /// at once (an MList of files with one upload per file type, each of which can be missing): the
+    /// validation summary of the client lists them one by one (ValidationErrors.tsx, ErrorCount.tsx).
+    ///
+    /// Not a plain line break, because one error can run over several lines and stays one error. It is a
+    /// line break followed by a zero-width space, so that whatever does not know about it - a tooltip, a
+    /// log, an exception message - still shows the errors one under the other.
+    /// </summary>
+    public const string ErrorSeparator = "\n" + ZeroWidthSpace;
+
+    const string ZeroWidthSpace = "\x200B";
+
     static readonly AsyncThreadVariable<bool> inModelBinderVariable = Statics.ThreadVariable<bool>("inModelBinder");
     public static bool InModelBinder
     {

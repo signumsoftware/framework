@@ -66,6 +66,29 @@
     list-style: none;
 }
 
+/* An entry is a button that looks like the text it holds (ValidationErrors.tsx). It takes the whole row and
+   lights up under the pointer and the keyboard focus, which is what says that it leads to the field. */
+.validaton-summary .sf-validation-entry {
+    display: block;
+    width: 100%;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: var(--bs-border-radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    white-space: pre-wrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease-in-out;
+}
+
+.validaton-summary .sf-validation-entry:hover,
+.validaton-summary .sf-validation-entry:focus-visible {
+    background-color: rgba(var(--bs-danger-rgb), 0.15);
+    text-decoration: underline;
+}
+
 /*.modal-footer
 {
     margin-top: 0px
