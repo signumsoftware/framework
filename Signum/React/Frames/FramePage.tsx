@@ -70,14 +70,15 @@ export default function FramePage(): React.ReactElement {
   useLooseChanges(state && !state.executing ? ({ entity: state.pack.entity, lastEntity: state.lastEntity }) : undefined);
 
   function setPack(pack: EntityPack<Entity>, view: { viewName?: string, getComponent: (ctx: TypeContext<Entity>) => React.ReactElement }, createNew?: () => Promise<EntityPack<Entity> | undefined>) {
-    return setState({
+    //From the previous state, not the rendered one: a frame captured before an earlier reload (e.g. by an operation that reloads twice) would repeat the same refreshCount
+    return setState(prev => ({
       pack,
-      lastEntity: pack == state?.pack ? state?.lastEntity : JSON.stringify(pack.entity),
+      lastEntity: pack == prev?.pack ? prev!.lastEntity : JSON.stringify(pack.entity),
       getComponent: view.getComponent,
       viewName: view.viewName,
       createNew: createNew,
-      refreshCount: state ? state.refreshCount + 1 : 0
-    });
+      refreshCount: prev ? prev.refreshCount + 1 : 0
+    }));
   }
 
   React.useEffect(() => {
