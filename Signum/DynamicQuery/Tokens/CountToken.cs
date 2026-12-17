@@ -12,7 +12,9 @@ public class CountToken : QueryToken
         this.parent = parent ?? throw new ArgumentNullException(nameof(parent));
     }
 
-    public override bool HideInAutoExpand => true;
+    // A collection's Count is a real Integer column (filterable, orderable), the one sibling of Element worth seeing at a glance,
+    // so it is listed inline beside Element in an auto-expanded list rather than only after drilling into the collection.
+    public override bool HideInAutoExpand => false;
 
     public override Type Type
     {
