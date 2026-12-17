@@ -298,7 +298,7 @@ function SearchValue(p: SearchValueProps): React.ReactNode | null {
       return (
         <div id={p.id} className={className} style={p.customStyle} {...htmlAttrs}>
           {!p.avoidRenderTimeMachineIcon && renderTimeMachineIcon(controller.hasHistoryChanges, `translate(-100%, -80%)`)}
-          {renderValue()}
+          {p.isLink ? <LinkButton title={undefined} onClick={handleClick}>{renderValue()}</LinkButton> : renderValue()}
         </div>
       );
     }
