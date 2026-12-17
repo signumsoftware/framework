@@ -46,12 +46,4 @@ public class MicrosoftGraphEmailServiceEntity : EmailServiceEntity
             Azure_ClientSecret = Azure_ClientSecret,
         };
     }
-
-
-    
-
-    //override ValidateFrom()
-    //{
-    //    ValidationMessage._0IsMandatoryWhen1IsSet.NiceToString(pi.NiceName(), NicePropertyName(() => microsoftGraph))
-    //}
 }
