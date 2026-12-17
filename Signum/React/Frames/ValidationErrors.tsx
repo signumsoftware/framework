@@ -3,16 +3,14 @@ import { Dic } from '../Globals'
 import { ModifiableEntity } from '../Signum.Entities'
 import { GraphExplorer } from '../Reflection'
 import { useForceUpdate } from '../Hooks';
+import { ErrorCount } from './ErrorCount';
+import "./Frames.css"
 
 
 export interface ValidationErrorsHandle {
   forceUpdate() : void; 
 }
 
-const entryStyle: React.CSSProperties = {
-  cursor: "pointer", whiteSpace: "pre-wrap", textAlign: "start",
-  background: "none", border: 0, padding: 0, color: "inherit", font: "inherit",
-};
 
 export function ValidationErrors(p: { entity: ModifiableEntity, prefix: string, ref?: React.Ref<ValidationErrorsHandle> }): React.JSX.Element | null {
 
@@ -36,23 +34,32 @@ export function ValidationErrors(p: { entity: ModifiableEntity, prefix: string, 
     <ul className="validaton-summary alert alert-danger">
       {/* A button inside each entry, because the click on the <li> that jumps to the field could not be
           reached from the keyboard (WCAG 2.1.1). Inside, not role="button" on the <li>: that would end the
-          list, as the role="alert" note above explains. It looks like the text it replaces - only the focus
-          ring shows. */}
-      {Dic.map(modelState, (key, value) => <li
-        key={key}
+          list, as the role="alert" note above explains. It looks like the text it replaces until it is hovered
+          or focused, see .sf-validation-entry in Frames.css. */}
+      {/* One entry for each error, not for each property: a property that reports several independent
+          ones at once (the uploads that are missing, see ErrorCount.separator) has a line of its own on
+          screen for each of them, and an entry leads to one place. */}
+      {Dic.map(modelState, (key, value) => ErrorCount.getLines(value).map((line, i) => <li
+        key={key + "|" + i}
         title={key.after(p.prefix + ".")}>
-        <button type="button" style={entryStyle} onClick={() => handleOnClick(key)}>
-          {value.join("\n")}
+        <button type="button" className="sf-validation-entry" onClick={() => handleOnClick(key, line)}>
+          {line}
         </button>
-      </li>)}
+      </li>))}
     </ul>
     </div>
   );
 
-  function handleOnClick(key: string) {
+  function handleOnClick(key: string, line: string, clicked: Set<Element> = new Set()) {
 
-    var result = document.querySelector(`[data-error-path='${key}']`);
-    if (result != null && result.checkVisibility()) {
+    // Several lines can stand for the same property, each one for the part of its error that contains its
+    // data-error-filter. The ones that claim this line that way go first, then the ones that take any.
+    var result = Array.from(document.querySelectorAll<HTMLElement>(`[data-error-path='${key}']`))
+      .filter(e => ErrorCount.matches(line, e.dataset.errorFilter) && e.checkVisibility())
+      .orderBy(e => e.dataset.errorFilter == null ? 1 : 0)
+      .firstOrNull();
+
+    if (result != null) {
       result.scrollIntoView({
         behavior: 'smooth',
         block: 'nearest',
@@ -67,12 +74,23 @@ export function ValidationErrors(p: { entity: ModifiableEntity, prefix: string, 
         var container = document.querySelector(`[data-error-container='${subKey}']`);
         if (container) {
           (container as HTMLElement).dispatchEvent(new Event("openError"));
-          setTimeout(() => handleOnClick(key), 200);
+          setTimeout(() => handleOnClick(key, line, clicked), 200);
 
           return;
         }
 
         subKey = subKey.tryBeforeLast(".");
+      }
+
+      // The line is in a tab or an accordion item that is not open: the ErrorCount in its header counts this
+      // error, and a click on it is a click on the header. One header at a time, outermost first - the
+      // badge of an accordion item inside a tab is only on screen once the tab is. Never the same badge
+      // twice, so an error without a line of its own can not toggle a header for ever.
+      var badge = ErrorCount.findClosed(key, line, clicked);
+      if (badge) {
+        clicked.add(badge);
+        badge.click();
+        setTimeout(() => handleOnClick(key, line, clicked), 200);
       }
     }
   }

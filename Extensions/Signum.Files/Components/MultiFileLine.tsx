@@ -2,7 +2,7 @@ import * as React from 'react'
 import { classes } from '@framework/Globals'
 import { Constructor } from '@framework/Constructor'
 import { ButtonBarElement, TypeContext } from '@framework/TypeContext'
-import { Type, getSymbol } from '@framework/Reflection'
+import { PropertyRoute, Type, getSymbol } from '@framework/Reflection'
 import { FormGroup } from '@framework/Lines/FormGroup'
 import { ModifiableEntity, Lite, Entity, MList, SearchMessage, EntityControlMessage, EmbeddedEntity, MListElement, getToString } from '@framework/Signum.Entities'
 import { IFile, FileTypeSymbol, FileMessage } from '../Signum.Files'
@@ -32,6 +32,7 @@ interface MultiFileLineProps<V extends ModifiableEntity/* & IFile*/ | Lite</*IFi
   getFileFromElement?: (ectx: NoInfer<V>) => ModifiableEntity & IFile | Lite<IFile & Entity>;
   createElementFromFile?: (file: ModifiableEntity & IFile) => Promise<NoInfer<V> | undefined>;
   forceShowUploader?: boolean;
+  propertyRoute?: PropertyRoute; //For AutoLineModal: describes the files where the ctx has no route of its own
   ref?: React.Ref<MultiFileLineController<V>>
 }
 
@@ -53,7 +54,7 @@ export class MultiFileLineController<V extends ModifiableEntity /*& IFile*/ | Li
 
     super.overrideProps(p, overridenProps);
 
-    let pr = p.ctx.propertyRoute;
+    let pr = p.ctx.propertyRoute ?? p.propertyRoute;
     if (pr) {
       let prElement = pr!.addMember("Indexer", "", true);
       if (p.getFileFromElement)
@@ -197,8 +198,8 @@ export function MultiFileLine<V extends ModifiableEntity /*& IFile*/ | Lite</*IF
                     fileType={p.fileType}
                     onFileCreated={c.handleFileLoaded}
                     typeName={p.getFileFromElement ?
-                      p.ctx.propertyRoute!.addMember("Indexer", "", true).addLambda(p.getFileFromElement).typeReference().name! :
-                      p.ctx.propertyRoute!.typeReference().name}
+                      (p.ctx.propertyRoute ?? p.propertyRoute)!.addMember("Indexer", "", true).addLambda(p.getFileFromElement).typeReference().name! :
+                      ((p.ctx.propertyRoute ?? p.propertyRoute)?.typeReference() ?? p.type!).name}
                     buttonCss={p.ctx.buttonClass}
                     fileDropCssClass={c.mandatoryClass ?? undefined}
                     divHtmlAttributes={{ className: "sf-file-line-new" }}

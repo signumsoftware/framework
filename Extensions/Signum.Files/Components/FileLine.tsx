@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Form } from 'react-bootstrap'
 import { classes, Dic } from '@framework/Globals'
 import { TypeContext } from '@framework/TypeContext'
-import { OperationInfo, Type, getOperationInfo, getSymbol, getTypeInfo, tryGetOperationInfo, tryGetTypeInfo } from '@framework/Reflection'
+import { OperationInfo, PropertyRoute, Type, getOperationInfo, getSymbol, getTypeInfo, tryGetOperationInfo, tryGetTypeInfo } from '@framework/Reflection'
 import { FormGroup } from '@framework/Lines/FormGroup'
 import { ModifiableEntity, Lite, Entity, getToString, EntityControlMessage } from '@framework/Signum.Entities'
 import { IFile, FileTypeSymbol, IFilePath, FileMessage } from '../Signum.Files'
@@ -34,6 +34,7 @@ export interface FileLineProps<V extends ModifiableEntity/* & IFile */ | Lite</*
   asyncUpload?: boolean;
   getFileFromElement?: (actx: NoInfer<V>) => ModifiableEntity & IFile | Lite<IFile & Entity>;
   createElementFromFile?: (file: ModifiableEntity & IFile) => Promise<NoInfer<V> | undefined>;
+  propertyRoute?: PropertyRoute; //For AutoLineModal: describes the file where the ctx has no route of its own
   ref?: React.Ref<FileLineController<V>>
 }
 
@@ -46,7 +47,7 @@ export class FileLineController<V extends ModifiableEntity/* & IFile*/ | Lite</*
 
     super.overrideProps(p, overridenProps);
 
-    let pr = p.ctx.propertyRoute;
+    let pr = p.ctx.propertyRoute ?? p.propertyRoute;
     if (pr) {
       if (p.getFileFromElement)
         pr = pr.addLambda(p.getFileFromElement);
@@ -211,6 +212,7 @@ export const FileLine: <V extends ModifiableEntity /* & IFile */ | Lite</*IFile 
     }
 
     function renderFileUploader() {
+      const pr = p.ctx.propertyRoute ?? p.propertyRoute;
       const content = <FileUploader
         accept={p.accept}
         maxSizeInBytes={p.maxSizeInBytes}
@@ -219,8 +221,8 @@ export const FileLine: <V extends ModifiableEntity /* & IFile */ | Lite</*IFile 
         fileType={p.fileType}
         onFileCreated={c.handleFileLoaded}
         typeName={p.getFileFromElement ?
-          p.ctx.propertyRoute!.addLambda(p.getFileFromElement).typeReference().name! :
-          p.ctx.propertyRoute!.typeReference().name}
+          pr!.addLambda(p.getFileFromElement).typeReference().name! :
+          (pr?.typeReference() ?? p.type!).name}
         buttonCss={p.ctx.buttonClass}
         fileDropCssClass={c.mandatoryClass ?? undefined}
         divHtmlAttributes={{ className: "sf-file-line-new" }}

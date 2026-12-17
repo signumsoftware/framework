@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { TypeContext } from '@framework/TypeContext'
-import { getSymbol } from '@framework/Reflection'
+import { getSymbol, PropertyRoute } from '@framework/Reflection'
 import { FormGroup } from '@framework/Lines/FormGroup'
 import * as Services from '@framework/Services'
 import { ModifiableEntity, Lite, Entity, isLite, isEntity } from '@framework/Signum.Entities'
@@ -27,17 +27,19 @@ export interface FileImageLineProps<V extends ModifiableEntity & IFile | Lite<IF
   imageHtmlAttributes?: React.ImgHTMLAttributes<HTMLImageElement>;
   maxSizeInBytes?: number;
   ajaxOptions?: Omit<Services.AjaxOptions, "url">;
+  propertyRoute?: PropertyRoute; //For AutoLineModal: describes the file where the ctx has no route of its own
   ref?: React.Ref<FileImageLineController<V>>;
 }
 
 
 export class FileImageLineController<V extends ModifiableEntity & IFile | Lite<IFile & Entity> | null> extends EntityBaseController<FileImageLineProps<V>, V> {
 
-  override getDefaultProps(state: FileImageLineProps<V>): void {
+  //Not in getDefaultProps: the propertyRoute of AutoLineModal only arrives with the overriden props
+  override overrideProps(state: FileImageLineProps<V>, overridenProps: FileImageLineProps<V>): void {
 
-    super.getDefaultProps(state);
+    super.overrideProps(state, overridenProps);
 
-    const m = state.ctx.propertyRoute?.member;
+    const m = (state.ctx.propertyRoute ?? state.propertyRoute)?.member;
     if (m?.defaultFileTypeInfo) {
 
       if (state.fileType == null)
@@ -85,7 +87,7 @@ export const FileImageLine: <V extends (ModifiableEntity & IFile) | Lite<IFile &
             dragAndDropMessage={c.props.dragAndDropMessage}
             fileType={c.props.fileType}
             onFileCreated={c.handleFileChanged}
-            typeName={p.ctx.propertyRoute!.typeReference().name}
+            typeName={p.type!.name}
             buttonCss={p.ctx.buttonClass}
             fileDropCssClass={c.mandatoryClass ?? undefined}
             divHtmlAttributes={{ className: "sf-file-line-new" }} />
@@ -101,7 +103,7 @@ export const FileImageLine: <V extends (ModifiableEntity & IFile) | Lite<IFile &
 
       const display = ctx.formGroupStyle == "Basic" ? "block" : undefined;
 
-      var content = ctx.propertyRoute!.typeReference().isLite ?
+      var content = p.type!.isLite ?
         <FetchAndRemember lite={val! as Lite<IFile & Entity>}>{file => <FileImage file={file} style={{ maxWidth: "100px", display }} onClick={e => ImageModal.show(file as IFile & ModifiableEntity, e)} {...p.imageHtmlAttributes} />}</FetchAndRemember> :
         <FileImage file={val as IFile & ModifiableEntity} style={{ maxWidth: "100px", display }} onClick={e => ImageModal.show(val as IFile & ModifiableEntity, e)} {...p.imageHtmlAttributes} ajaxOptions={p.ajaxOptions} />;
 

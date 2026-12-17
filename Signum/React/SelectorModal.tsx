@@ -3,11 +3,14 @@ import { openModal, IModalProps } from './Modals';
 import { SelectorMessage, Lite, getToString, liteKey, Entity, JavascriptMessage } from './Signum.Entities'
 import { TypeInfo, EnumType, Type, getTypeInfo } from './Reflection'
 //import { Finder } from './Finder' //allow without log-in
-import { BsSize } from './Components';
+import { BsColor, BsSize } from './Components';
 import { Modal } from 'react-bootstrap';
+import { classes } from './Globals';
+
+export type SelectorButtonColor = BsColor | `outline-${BsColor}`;
 
 interface SelectorModalProps extends IModalProps<any> {
-  options: { value: unknown; displayName: React.ReactNode; name: string; htmlAttributes?: React.HTMLAttributes<HTMLButtonElement>, groupKey?: string }[];
+  options: { value: unknown; displayName: React.ReactNode; name: string; htmlAttributes?: React.HTMLAttributes<HTMLButtonElement>, groupKey?: string, color?: SelectorButtonColor }[];
   title: React.ReactNode;
   message: React.ReactNode;
   size?: BsSize;
@@ -108,7 +111,7 @@ function SelectorModal(p: SelectorModalProps): React.ReactElement {
                     </label> :
                     <button key={i} type="button" onClick={() => handleButtonClicked(o.value)} name={o.name}
                       onMouseDown={e => e.preventDefault()}
-                      className={"sf-chooser-button sf-close-button btn btn-tertiary"} >
+                      className={classes("sf-chooser-button sf-close-button btn", o.color ? "sf-chooser-colored btn-" + o.color : "btn-tertiary")} >
                       {o.displayName}
                     </button>)
                 }
@@ -151,6 +154,7 @@ namespace SelectorModal {
         name: buttonName ? buttonName(a) : a.toString(),
         htmlAttributes: config?.buttonHtmlAttributes && config.buttonHtmlAttributes(a),
         groupKey: buttonGroupKey?.(a) ?? undefined,
+        color: config?.buttonColor?.(a) ?? undefined,
       }))}
       title={title || SelectorMessage.ChooseAValue.niceToString()}
       message={message ?? SelectorMessage.PleaseChooseAValueToContinue.niceToString()}
@@ -234,6 +238,7 @@ export interface SelectorConfig<T> {
   buttonDisplay?: (val: T) => React.ReactNode;
   buttonHtmlAttributes?: (val: T) => React.HTMLAttributes<HTMLButtonElement>; //For testing
   buttonGroupKey?: (val: T) => string | null | undefined;
+  buttonColor?: (val: T) => SelectorButtonColor | null | undefined; //Bootstrap button variant, instead of the default tertiary. Only for chooseElement
   title?: React.ReactNode;
   message?: React.ReactNode;
   size?: BsSize;

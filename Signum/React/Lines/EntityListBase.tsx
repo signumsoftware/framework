@@ -42,6 +42,7 @@ export interface EntityListBaseProps<V extends ModifiableEntity | Lite<Entity>> 
   fatLite?: boolean;
 
   filterRows?: (ctxs: TypeContext<V>[]) => TypeContext<V>[]; /*Not only filter, also order, skip, take is supported*/
+  mandatoryFromFilterRows?: boolean; /*The mandatory mark is shown when filterRows leaves no rows, instead of when the whole list is empty*/
   onAddElement?: (list: MList<V>, newItem: V) => void,
 }
 
@@ -124,6 +125,19 @@ export abstract class EntityListBaseController<P extends EntityListBaseProps<V>,
       return this.props.filterRows(rows);
 
     return rows;
+  }
+
+  override get mandatoryClass(): "sf-mandatory-warning" | "sf-mandatory" | null {
+
+    const p = this.props;
+    if (p.mandatoryFromFilterRows && p.filterRows && p.mandatory && p.ctx.value != null) {
+      if (this.getMListItemContext(p.ctx).length > 0)
+        return null;
+
+      return p.mandatory == "warning" ? "sf-mandatory-warning" : "sf-mandatory";
+    }
+
+    return super.mandatoryClass;
   }
 
   renderCreateButton(btn: boolean, createMessage?: string): React.ReactElement | undefined {

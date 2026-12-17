@@ -13,6 +13,7 @@ import { ValueBaseController, ValueBaseProps } from './ValueBase'
 import { defaultRenderDay, trimDateToFormat } from './DateTimeLine'
 import { TimeTextBox, isDurationKey } from './TimeLine'
 import { TypeContext } from '../TypeContext'
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition';
 
 export interface DateTimeSplittedLineProps extends ValueBaseProps<string /*Date or DateTime*/ | null> {
   minDate?: Date;
@@ -173,7 +174,7 @@ function DateTimePickerSplitted(p: {
   return (
     <div className="d-flex">
       <div style={{ flex: 2 }} className={classes(p.widgetClass, temp?.type == "Time" ? "sf-mandatory-widget" : p.mandatoryClass ? p.mandatoryClass + "-widget" : null, "pe-1")}>
-        <DatePicker
+        <DatePicker popupTransition={SafeSlideDownTransition}
           value={temp == null ? (p.value ? DateTime.fromJSDate(p.value).startOf("day").toJSDate() : null) :
             (temp?.type == "Date" ? DateTime.fromISO(temp.date).toJSDate() : null)}
           onChange={handleDateChange}

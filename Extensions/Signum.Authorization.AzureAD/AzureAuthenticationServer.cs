@@ -31,7 +31,8 @@ public class AzureADAuthenticationServer
                     _ => throw new UnexpectedValueException($"Unexpected AzureADType {config.Type}")
                 };
 
-                UserEntity? user = Database.Query<UserEntity>().SingleOrDefault(a => a.ExternalId == ctx.ExternalId);
+                // Without ExternalId (no oid claim) it would match every user without one
+                UserEntity? user = ctx.ExternalId == null ? null : Database.Query<UserEntity>().SingleOrDefault(a => a.ExternalId == ctx.ExternalId);
 
                 if (user == null)
                 {
@@ -60,6 +61,8 @@ public class AzureADAuthenticationServer
                 if (user.State == UserState.Deactivated)
                     return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.User0IsDeactivated.NiceToString(user)) : false;
 
+                CheckAuthorizedParty(principal, config);
+
                 AuthServer.OnUserPreLogin(ac, user);
                 AuthServer.AddUserSession(ac, user);
                 return true;
@@ -76,6 +79,28 @@ public class AzureADAuthenticationServer
     }
 
     public static Func<IEnumerable<string>>? ExtraValidAudiences;
+
+    /// <summary>
+    /// An access token for this application's API may have been issued to another application (azp / appid). Logging in with it would give
+    /// that application the user's full rights, so it is rejected unless the application is one of the <see cref="ExtraValidAudiences"/>
+    /// or this is set to true (the behaviour before). Applications acting on behalf of users use Signum.Authorization.AppGrants instead.
+    /// </summary>
+    public static bool AllowFullLoginFromOtherApplications = false;
+
+    static void CheckAuthorizedParty(ClaimsPrincipal principal, AzureADConfigurationEmbedded config)
+    {
+        var clientId = principal.FindFirst("azp")?.Value ?? principal.FindFirst("appid")?.Value;
+
+        if (clientId == null || clientId.Equals(config.ApplicationID.ToString(), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        // Applications explicitly trusted as audiences keep logging in with full rights
+        if (ExtraValidAudiences?.Invoke().Contains(clientId, StringComparer.OrdinalIgnoreCase) == true)
+            return;
+
+        if (!AllowFullLoginFromOtherApplications)
+            throw new InvalidOperationException($"Tokens issued to the application {clientId} are not accepted");
+    }
 
     //https://stackoverflow.com/questions/39866513/how-to-validate-azure-ad-security-token
     public static ClaimsPrincipal ValidateToken(string jwt, AzureADConfigurationEmbedded config, out JwtSecurityToken jwtSecurityToken)

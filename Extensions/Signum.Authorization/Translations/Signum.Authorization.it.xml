@@ -253,18 +253,18 @@
     <Member Name="UserName" Description="Nome utente" />
   </Type>
   <Type Name="UserOperation">
-    <Member Name="AutoDeactivate" Description="Disattivazione automatica" />
     <Member Name="Create" Description="Creare" />
     <Member Name="Deactivate" Description="Disattivare" />
     <Member Name="Delete" Description="Cancellare" />
+    <Member Name="MakeDormant" Description="Rendere dormiente" />
     <Member Name="Reactivate" Description="Riattivare" />
     <Member Name="Save" Description="Salvare" />
     <Member Name="SetPassword" Description="Impostare la password" />
   </Type>
   <Type Name="UserState" Description="Stato utente">
     <Member Name="Active" Description="Attivo" />
-    <Member Name="AutoDeactivate" Description="Disattivazione automatica" />
     <Member Name="Deactivated" Description="Disattivato" />
+    <Member Name="Dormant" Description="Dormiente" />
     <Member Name="New" Description="Nuovo" />
   </Type>
   <Type Name="UserTicketEntity" Description="Ticket utente">

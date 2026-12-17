@@ -30,6 +30,7 @@ import DynamicProperty = DynamicTypeClient.DynamicProperty;
 import DynamicTypeDefinition = DynamicTypeClient.DynamicTypeDefinition;
 import { JSX } from 'react'
 import { LinkButton } from '@framework/Basics/LinkButton'
+import { SafeSlideDownTransition } from '../../../Signum/React/Components/SafeSlideDownTransition';
 
 export interface DynamicTypeDesignContext {
   refreshView: () => void;
@@ -1264,7 +1265,7 @@ export function ComboBoxRepeaterComponent(p: ComboBoxRepeaterComponentProps): Re
           </span>
         </td>
         <td className="rw-widget-sm">
-          <Combobox value={value} key={i}
+          <Combobox popupTransition={SafeSlideDownTransition} value={value} key={i}
             data={p.options.filter(o => o == value || !p.list.contains(o))}
             onChange={val => handleChange(val, i)} />
         </td>

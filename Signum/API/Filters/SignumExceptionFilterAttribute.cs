@@ -32,20 +32,24 @@ public class SignumExceptionFilterAttribute : IAsyncResourceFilter
         {
             await LogException(context.Exception, context);
 
+            var response = context.HttpContext.Response;
+            if (response.HasStarted)
+                return; //Too late to change status code or content type
+
+            var ci = TranslateExceptionMessage(context.Exception) ? SignumCultureSelectorFilter.GetCurrentCulture?.Invoke(precontext) : null;
+
+            HttpStatusCode statusCode;
+            HttpError error;
+            using (ci == null ? null : CultureInfoUtils.ChangeBothCultures(ci))
+            {
+                statusCode = GetStatus(context.Exception.GetType());
+                error = CustomHttpErrorFactory(context);
+            } //No await inside
+
+            response.StatusCode = (int)statusCode;
+
             if (ExpectsJsonResult(context))
             {
-                var ci = TranslateExceptionMessage(context.Exception) ? SignumCultureSelectorFilter.GetCurrentCulture?.Invoke(precontext) : null;
-
-                var response = context.HttpContext.Response;
-                HttpStatusCode statusCode;
-                HttpError error;
-                using (ci == null ? null : CultureInfoUtils.ChangeBothCultures(ci))
-                {
-                    statusCode = GetStatus(context.Exception.GetType());
-                    error = CustomHttpErrorFactory(context);
-                } //No await inside
-
-                response.StatusCode = (int)statusCode;
                 response.ContentType = "application/json";
 
                 var userWithClaims = (UserWithClaims?)context.HttpContext.Items[SignumAuthenticationFilter.Signum_User_Holder_Key];
@@ -55,8 +59,18 @@ public class SignumExceptionFilterAttribute : IAsyncResourceFilter
                     errorJson = JsonSerializer.Serialize(error, SignumServer.JsonSerializerOptions);
 
                 await response.WriteAsync(errorJson);
-                context.ExceptionHandled = true;
             }
+            else
+            {
+                //Like file downloads, opened directly by the browser. Never fall back to the ASP.Net error page, it ignores IncludeErrorDetails
+                response.ContentType = "text/plain; charset=utf-8";
+                response.Headers.Remove("Content-Disposition");
+                response.Headers.Remove("Cache-Control");
+
+                await response.WriteAsync(error.ToPlainText());
+            }
+
+            context.ExceptionHandled = true;
         }
     }
 
@@ -166,6 +180,25 @@ public class HttpError
             this.StackTrace = e.StackTrace;
             this.InnerException = e.InnerException == null ? null : new HttpError(e.InnerException);
         }
+    }
+
+    public string ToPlainText()
+    {
+        var sb = new StringBuilder();
+        for (var error = this; error != null; error = error.InnerException)
+        {
+            if (error != this)
+                sb.AppendLine().AppendLine("--- Inner Exception ---");
+
+            sb.AppendLine($"{error.ExceptionType}: {error.ExceptionMessage}");
+
+            if (error.ExceptionId != null)
+                sb.AppendLine($"ExceptionId: {error.ExceptionId}");
+
+            if (error.StackTrace != null)
+                sb.AppendLine(error.StackTrace);
+        }
+        return sb.ToString();
     }
 
     public string ExceptionType { get; set; }

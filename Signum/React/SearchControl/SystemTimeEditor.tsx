@@ -14,6 +14,7 @@ import { isNumberKey, NumberBox } from '../Lines/NumberLine';
 import SearchValue from './SearchValue';
 import { useAPI, useForceUpdate } from '../Hooks';
 import { SubTokensOptions } from '../QueryToken';
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition';
 
 interface SystemTimeEditorProps {
   findOptions: FindOptionsParsed;
@@ -209,7 +210,7 @@ export default function SystemTimeEditor(p : SystemTimeEditorProps): React.React
       <div className="d-flex ms-1">
         {AggregateFunction.niceToString(field == "startDate" ? "Min" : "Max")}
         <div className="rw-widget-xs ms-1">
-          <DateTimePicker value={m?.toJSDate()} onChange={handleDatePickerOnChange}
+          <DateTimePicker popupTransition={SafeSlideDownTransition} value={m?.toJSDate()} onChange={handleDatePickerOnChange}
             inputProps={{ style: { width: "150px" } }}
             valueEditFormat={luxonFormat} valueDisplayFormat={luxonFormat} includeTime={true} messages={{ dateButton: JavascriptMessage.Date.niceToString() }} />
         </div>

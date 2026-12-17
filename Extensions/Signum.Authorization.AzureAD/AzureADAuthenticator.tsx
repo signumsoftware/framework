@@ -86,7 +86,10 @@ export namespace AzureADAuthenticator {
     if (config.type == "B2C")
       msalConfig.auth.knownAuthorities = [`${config.tenantName}.b2clogin.com`];
     else if (config.type == "ExternalID")
-      msalConfig.auth.knownAuthorities = [config.tenantName];
+      msalConfig.auth.knownAuthorities = [
+        config.tenantName,
+        `${config.tenantId}.ciamlogin.com`, //The discovery document returns a GUID-based issuer (https://{tenantId}.ciamlogin.com/{tenantId}/v2.0) that MSAL validates against knownAuthorities
+      ];
   
     return msal.createStandardPublicClientApplication(msalConfig);
   }
@@ -113,6 +116,11 @@ export namespace AzureADAuthenticator {
      Called by registerAzureADAuthenticator, before the router has the chance to change the URL (the response is read and sent synchronously)
   */
   async function handlePopupResponse(): Promise<boolean> {
+    // Only on redirectUri (the root), where the popup lands: MSAL clears the URL of any page it cannot parse, and other pages
+    // can have their own 'state', e.g. the OAuth consent page of Signum.Authorization.AppGrants
+    if (window.location.pathname != AppContext.toAbsoluteUrl("/"))
+      return false;
+
     const hasState = (str: string) => str.length > 1 && new URLSearchParams(str.substring(1)).has("state");
     if (!hasState(window.location.hash) && !hasState(window.location.search))
       return false;

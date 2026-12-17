@@ -8,6 +8,7 @@ import { getTimeMachineCheckboxIcon, getTimeMachineIcon } from './TimeMachineIco
 import { Multiselect } from 'react-widgets-up';
 import { HeaderType } from './GroupHeader'
 import { FormGroup } from './FormGroup'
+import { SafeSlideDownTransition } from '../Components/SafeSlideDownTransition';
 
 export interface EnumMultiSelectProps<V extends string> extends LineBaseProps<MList<V>> {
   onRenderItem?: (item: V) => React.ReactNode;
@@ -67,7 +68,7 @@ export const EnumMultiSelect: <V extends string>(props: EnumMultiSelectProps<V>)
         helpTextOnTop={helpTextOnTop}
         htmlAttributes={{ ...c.baseHtmlAttributes(), ...p.formGroupHtmlAttributes }}>
         {inputId => <div className={classes(p.ctx.rwWidgetClass, c.mandatoryClass ? c.mandatoryClass + "-widget" : undefined)}>
-          <Multiselect<unknown>
+          <Multiselect<unknown> popupTransition={SafeSlideDownTransition}
             id={inputId}
             readOnly={p.ctx.readOnly}
             dataKey={e => isMListElement(e) ? e.element as V : e as V}

@@ -59,6 +59,8 @@ public static class EmailLogic
 
         sb.Include<EmailMessageEntity>()
             .WithIndex(e => new { e.State, e.CreationDate })
+            .WithIndex(e => e.CreationDate, where: e => e.State == EmailMessageState.ReadyToSend)
+            .WithIndex(e => e.ProcessIdentifier, where: e => e.State == EmailMessageState.RecruitedForSending)
             .WithQuery(() => e => new
             {
                 Entity = e,
