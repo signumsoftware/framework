@@ -40,12 +40,17 @@ export const EnumLine: <V extends string | number | boolean | null>(props: EnumL
 
     const c = useController(EnumLineController<V>, props);
 
+    // A hook, so it goes before the early return below: hideIfNull or a lineType change must not change the hook count.
+    // The aria-label in the DropdownList's inputProps never arrives: DropdownListInput destructures the props it knows
+    // and drops the rest. This is what actually names the widget and the typeahead input it builds itself.
+    const searchLabel = useDropdownListSearchLabel(typeof props.label == "string" ? props.label : props.ctx.propertyRoute?.member?.niceName);
+
     if (c.isHidden)
       return null;
 
     return props.lineType == 'ComboBoxText' ? internalComboBoxText(c) :
       props.lineType == 'RadioGroup' ? internalRadioGroup(c) :
-        internalDropDownList(c);
+        internalDropDownList(c, searchLabel);
   }, (prev, next) => {
     if (prev.optionHtmlAttributes || next.optionHtmlAttributes)
       return false;
@@ -56,14 +61,10 @@ export const EnumLine: <V extends string | number | boolean | null>(props: EnumL
     return LineBaseController.propEquals(prev, next);
   });
 
-function internalDropDownList<V extends string | number | boolean | null>(c: EnumLineController<V>) {
+function internalDropDownList<V extends string | number | boolean | null>(c: EnumLineController<V>, searchLabel: ReturnType<typeof useDropdownListSearchLabel>) {
 
   var optionItems = getOptionsItems(c);
   const p = c.props;
-
-  // The aria-label in inputProps below never arrives: DropdownListInput destructures the props it knows
-  // and drops the rest. This is what actually names the widget and the typeahead input it builds itself.
-  const searchLabel = useDropdownListSearchLabel(typeof p.label == "string" ? p.label : p.ctx.propertyRoute?.member?.niceName);
   if (!p.type!.isNotNullable || p.ctx.value == undefined)
     optionItems = [{ value: null, label: p.emptyLabel ?? " - " }].concat(optionItems);
 
