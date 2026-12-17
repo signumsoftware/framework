@@ -29,8 +29,10 @@ public class MicrosoftGraphSender : EmailSenderBase
         GraphServiceClient graphClient = new GraphServiceClient(tokenCritical);
 
         var message = ToGraphMessage(email);
-        var userId = email.From.AzureUserId.ToString();
-        var senderUser = graphClient.Users[userId];
+        // Graph accepts the object id or the userPrincipalName. Without AzureUserId the address is used,
+        // that works when it is the UPN of the mailbox (usual for user and shared mailboxes)
+        var userIdOrPrincipalName = email.From.AzureUserId?.ToString() ?? email.From.EmailAddress;
+        var senderUser = graphClient.Users[userIdOrPrincipalName];
 
         SendMessage(senderUser, message);
     }
