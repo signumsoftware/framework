@@ -20,18 +20,27 @@ public static class RestApiKeyServer
     }
 
     private static SignumAuthenticationResult? ApiKeyAuthenticator(FilterContext ctx) => ApiKeyAuthenticator(ctx.HttpContext);
+
+    /// <summary>
+    /// The user of the API key in the <c>X-ApiKey</c> header. A key in the URL (<c>?apiKey=</c>) is refused, not ignored: a URL ends up in
+    /// browser history, proxy and server logs, Referer headers and screenshots, and a broken integration must fail loudly.
+    /// </summary>
     public static SignumAuthenticationResult? ApiKeyAuthenticator(HttpContext httpCtx)
     {
-        httpCtx.Request.Query.TryGetValue(RestApiKeyLogic.ApiKeyQueryParameter, out var val);
+        if (httpCtx.Request.Query.ContainsKey(RestApiKeyLogic.ApiKeyQueryParameter))
+            throw new AuthenticationException("API keys are accepted only in the X-ApiKey header, never in the URL.");
+
         httpCtx.Request.Headers.TryGetValue(RestApiKeyLogic.ApiKeyHeader, out var headerKeys);
 
-        var keys = val.Distinct().Union(headerKeys.Distinct()).NotNull().ToList()!;
+        var keys = headerKeys.Distinct().NotNull().ToList()!;
 
         if (keys.Count == 1)
         {
             using (AuthLogic.Disable())
             {
-                var user = RestApiKeyLogic.RestApiKeyCache.Value.GetOrThrow(keys.Single(), $"Could not authenticate with the API Key {keys.Single()}.").User.RetrieveAndRemember();
+                // The key is not echoed: exceptions are logged to the database
+                var user = RestApiKeyLogic.RestApiKeyCache.Value.TryGetC(keys.Single())?.User.RetrieveAndRemember()
+                    ?? throw new AuthenticationException("Could not authenticate with the API key.");
                 return new SignumAuthenticationResult { UserWithClaims = new UserWithClaims(user) };
             }
         }

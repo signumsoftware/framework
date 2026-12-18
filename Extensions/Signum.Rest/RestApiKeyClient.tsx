@@ -3,27 +3,13 @@ import { RouteObject } from 'react-router'
 import { RestLogEntity, RestApiKeyEntity } from './Signum.Rest'
 import { Navigator, EntitySettings } from "@framework/Navigator";
 import { ajaxGet } from "@framework/Services";
-import { AuthClient } from "../Signum.Authorization/AuthClient";
-import { QueryString } from '@framework/QueryString';
 
+// REST API keys: the editor only. A key is accepted in the X-ApiKey header, never in the URL, so there is no login from ?apiKey=
+// in the address bar any more (registerAuthenticator / loginFromApiKey are gone).
 export namespace RestApiKeyClient {
-  
-  export function registerAuthenticator(): void {
-    AuthClient.authenticators.insertAt(0, loginFromApiKey);
-  }
-  
+
   export function start(options: { routes: RouteObject[] }): void {
     Navigator.addSettings(new EntitySettings(RestApiKeyEntity, e => import('./Templates/RestApiKey')));
-  }
-  
-  export function loginFromApiKey(): Promise<AuthClient.AuthenticatedUser | undefined> {
-    const query = QueryString.parse(window.location.search);
-  
-    if ('apiKey' in query) {
-      return API.loginFromApiKey(query.apiKey as string);
-    }
-  
-    return Promise.resolve(undefined);
   }
   
   export namespace API {
@@ -33,10 +19,6 @@ export namespace RestApiKeyClient {
   
     export function getCurrentRestApiKey(): Promise<string> {
       return ajaxGet({ url: "/api/restApiKey/current" });
-    }
-  
-    export function loginFromApiKey(apiKey: string): Promise<AuthClient.API.LoginResponse> {
-      return ajaxGet({ url: "/api/auth/loginFromApiKey?apiKey=" + apiKey, avoidAuthToken: true });
     }
   }
 }

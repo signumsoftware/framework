@@ -69,8 +69,9 @@ public class AuthController : ControllerBase
         return new LoginResponse { userEntity = user, token = token, authenticationType = authenticationType };
     }
 
+    /// <summary>Trades an API key, sent in the X-ApiKey header (it authenticated the request), for a token.</summary>
     [HttpGet("api/auth/loginFromApiKey")]
-    public LoginResponse LoginFromApiKey(string apiKey)
+    public LoginResponse LoginFromApiKey()
     {
         var user = UserEntity.Current.Retrieve();
 
