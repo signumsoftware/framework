@@ -14,6 +14,10 @@ public class AlertsHub : Hub<IAlertsClient>
     {
         var token = AuthTokenServer.DeserializeToken(tokenString);
 
+        // A token bound to one resource (e.g. the MCP server) is not a session of the application
+        if (token.Claims.ContainsKey(AuthTokenServer.AudienceClaim))
+            throw new HubException("This token is only valid for " + token.Claims[AuthTokenServer.AudienceClaim]);
+
         AlertsServer.Connections.Add(token.User, Context.ConnectionId);
 
         return Task.CompletedTask;

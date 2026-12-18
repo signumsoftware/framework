@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Authentication;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using System.Text.Json;
@@ -35,7 +36,15 @@ public static class AuthTokenServer
     /// Checks every request made with a delegated token (e.g. revocation, allowed endpoints) without accessing the database.
     /// Throws <see cref="AuthenticationException"/> to reject it. Required to accept delegated tokens.
     /// </summary>
-    public static Action<FilterContext, UserWithClaims, Lite<Entity>>? ValidateDelegatedRequest;
+    /// <remarks>The <see cref="FilterContext"/> is null for a request outside MVC, e.g. the MCP endpoint.</remarks>
+    public static Action<FilterContext?, UserWithClaims, Lite<Entity>>? ValidateDelegatedRequest;
+
+    /// <summary>
+    /// Claim of a token issued for one <see cref="ProtectedResource"/> (RFC 8707), its path, e.g. <c>/api/mcp</c>. Kept on refresh, like
+    /// <see cref="DelegationClaim"/>. Such a token is refused outside that path (<see cref="CheckAudience"/>), and the resource refuses
+    /// tokens without it: a token for the whole API cannot be used on the resource, nor the reverse.
+    /// </summary>
+    public const string AudienceClaim = "Audience";
 
     /// <summary>
     /// Claim with the time of the login, kept on refresh and on re-login from the same session, so <see cref="AuthTokenConfigurationEmbedded.MaxSessionDuration"/>
@@ -96,9 +105,17 @@ public static class AuthTokenServer
 
     public static DateTime GetTokenLimitDate() => Clock.Now.AddMinutes(-Configuration().RefreshTokenEvery);
 
-    public static SignumAuthenticationResult? TokenAuthenticator(FilterContext ctx)
+    public static SignumAuthenticationResult? TokenAuthenticator(FilterContext ctx) => TokenAuthenticator(ctx.HttpContext, ctx);
+
+    /// <summary>
+    /// The user of a Signum bearer token, for a request outside MVC (no <see cref="FilterContext"/>), e.g. a minimal API endpoint.
+    /// Null without a token; throws <see cref="AuthenticationException"/> for an invalid or expired one.
+    /// </summary>
+    public static UserWithClaims? AuthenticateBearer(HttpContext httpContext) => TokenAuthenticator(httpContext, null)?.UserWithClaims;
+
+    static SignumAuthenticationResult? TokenAuthenticator(HttpContext httpContext, FilterContext? ctx)
     {
-        var authHeader = ctx.HttpContext.Request.Headers[AuthHeader].FirstOrDefault();
+        var authHeader = httpContext.Request.Headers[AuthHeader].FirstOrDefault();
         if (authHeader == null || !AuthenticateHeader(authHeader))
             return null;
 
@@ -121,17 +138,19 @@ public static class AuthTokenServer
             token.Legacy ||
             token.CreationDate < AuthTokenServer.GetTokenLimitDate() ||
             conf.RefreshAnyTokenPreviousTo.HasValue && token.CreationDate < conf.RefreshAnyTokenPreviousTo ||
-            ctx.HttpContext.Request.Query.ContainsKey("refreshToken");
+            httpContext.Request.Query.ContainsKey("refreshToken");
 
         if (requiresRefresh)
         {
-            ctx.HttpContext.Response.Headers["New_Token"] = RefreshToken(token, out var newUserWithClaims);
+            httpContext.Response.Headers["New_Token"] = RefreshToken(token, out var newUserWithClaims);
+            CheckAudience(newUserWithClaims, httpContext.Request.PathBase + httpContext.Request.Path, ctx);
             ValidateDelegation(ctx, newUserWithClaims);
             return new SignumAuthenticationResult { UserWithClaims = newUserWithClaims };
         }
         else
         {
             var userWithClaims = token.ToUserWithClaims();
+            CheckAudience(userWithClaims, httpContext.Request.PathBase + httpContext.Request.Path, ctx);
             OnAuthToken?.Invoke(userWithClaims, token, null);
             ValidateDelegation(ctx, userWithClaims);
             return new SignumAuthenticationResult { UserWithClaims = userWithClaims };
@@ -153,7 +172,21 @@ public static class AuthTokenServer
             throw new AuthenticationException(LoginAuthMessage.YourSessionHasExpiredPleaseLogInAgain.NiceToString());
     }
 
-    static void ValidateDelegation(FilterContext ctx, UserWithClaims userWithClaims)
+    /// <summary>
+    /// Refuses a token bound to a resource (<see cref="AudienceClaim"/>) outside that resource. Through MVC (<paramref name="ctx"/> not
+    /// null) it is always outside: a resource is served by its own endpoint, which checks the audience itself.
+    /// </summary>
+    public static void CheckAudience(UserWithClaims user, string path, FilterContext? ctx = null)
+    {
+        if (user.GetClaim(AudienceClaim) is not string audience)
+            return;
+
+        var inside = ctx == null && (path.Equals(audience, StringComparison.OrdinalIgnoreCase) || path.StartsWith(audience + "/", StringComparison.OrdinalIgnoreCase));
+        if (!inside)
+            throw new AuthenticationException($"This token is only valid for {audience}");
+    }
+
+    static void ValidateDelegation(FilterContext? ctx, UserWithClaims userWithClaims)
     {
         if (userWithClaims.GetClaim(DelegationClaim) is Lite<Entity> delegation)
         {
@@ -253,7 +286,8 @@ public static class AuthTokenServer
     }
     /// <param name="delegation">Issues a delegated token (see <see cref="DelegationClaim"/>). Taken from <paramref name="oldToken"/>
     /// or from the current session of the same user if not set, so refreshing or re-login never widens a delegated token.</param>
-    public static string CreateToken(UserEntity user, out UserWithClaims userWithClaims, AuthToken? oldToken = null, Lite<Entity>? delegation = null)
+    /// <param name="audience">Binds the token to a protected resource (see <see cref="AudienceClaim"/>). Kept the same way.</param>
+    public static string CreateToken(UserEntity user, out UserWithClaims userWithClaims, AuthToken? oldToken = null, Lite<Entity>? delegation = null, string? audience = null)
     {
         AuthLogic.CheckUserActive(user);
 
@@ -269,6 +303,13 @@ public static class AuthTokenServer
         delegation ??=
             oldToken?.Claims.TryGetCN(DelegationClaim) as Lite<Entity> ??
             current?.GetClaim(DelegationClaim) as Lite<Entity>;
+
+        audience ??=
+            oldToken?.Claims.TryGetCN(AudienceClaim) as string ??
+            current?.GetClaim(AudienceClaim) as string;
+
+        if (audience != null)
+            userWithClaims.Claims[AudienceClaim] = audience;
 
         if (delegation != null)
         {

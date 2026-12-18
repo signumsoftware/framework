@@ -174,7 +174,7 @@ public static class AppGrantsServer
         return default;
     }
 
-    static void ValidateDelegatedRequest(FilterContext ctx, UserWithClaims user, Lite<Entity> delegation)
+    static void ValidateDelegatedRequest(FilterContext? ctx, UserWithClaims user, Lite<Entity> delegation)
     {
         if (delegation is not Lite<GrantEntity> grant || !AppGrantsLogic.ActiveGrants.Value.ContainsKey(grant))
             throw new AuthenticationException(AppGrantsMessage.TheAccessOf0HasBeenRevoked.NiceToString(delegation));
@@ -183,9 +183,9 @@ public static class AppGrantsServer
             throw new UnauthorizedAccessException(AppGrantsMessage.ThisEndpointIsNotAvailableToApps.NiceToString());
     }
 
-    static bool IsAllowed(FilterContext ctx)
+    static bool IsAllowed(FilterContext? ctx)
     {
-        if (ctx.ActionDescriptor is not ControllerActionDescriptor cad)
+        if (ctx?.ActionDescriptor is not ControllerActionDescriptor cad)
             return true;
 
         return !DeniedActions.Contains(cad.MethodInfo) &&
