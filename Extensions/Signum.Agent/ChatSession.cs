@@ -167,3 +167,17 @@ public static class ChatbotPermission
 {
     public static PermissionSymbol UseChatbot;
 }
+
+/// <summary>The texts of the MCP link (McpLink.tsx): the address of the application's MCP server (<see cref="AgentMcpServer"/>).</summary>
+public enum McpMessage
+{
+    [Description("MCP server")]
+    McpServer,
+    [Description("Add this address to your MCP client (Claude, VS Code, Cursor…) as a remote server:")]
+    AddThisAddressToYourMcpClientAsARemoteServer,
+    Copy,
+    [Description("The client opens this application to sign you in and asks for your consent. No key or password goes into the client.")]
+    TheClientOpensThisApplicationToSignYouInAndAsksForYourConsentNoKeyOrPasswordGoesIntoIt,
+    [Description("A client used here for the first time may wait until an administrator approves it.")]
+    AClientUsedHereForTheFirstTimeMayWaitUntilAnAdministratorApprovesIt,
+}

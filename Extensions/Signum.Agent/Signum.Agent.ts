@@ -179,6 +179,14 @@ export interface LanguageModelProviderSymbol extends Basics.Symbol {
   Type: "LanguageModelProvider";
 }
 
+export namespace McpMessage {
+  export const McpServer: MessageKey = new MessageKey("McpMessage", "McpServer");
+  export const AddThisAddressToYourMcpClientAsARemoteServer: MessageKey = new MessageKey("McpMessage", "AddThisAddressToYourMcpClientAsARemoteServer");
+  export const Copy: MessageKey = new MessageKey("McpMessage", "Copy");
+  export const TheClientOpensThisApplicationToSignYouInAndAsksForYourConsentNoKeyOrPasswordGoesIntoIt: MessageKey = new MessageKey("McpMessage", "TheClientOpensThisApplicationToSignYouInAndAsksForYourConsentNoKeyOrPasswordGoesIntoIt");
+  export const AClientUsedHereForTheFirstTimeMayWaitUntilAnAdministratorApprovesIt: MessageKey = new MessageKey("McpMessage", "AClientUsedHereForTheFirstTimeMayWaitUntilAnAdministratorApprovesIt");
+}
+
 export const SkillCodeEntity: Type<SkillCodeEntity> = new Type<SkillCodeEntity>("SkillCode");
 export interface SkillCodeEntity extends Entities.Entity {
   Type: "SkillCode";
