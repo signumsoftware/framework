@@ -19,7 +19,7 @@ public class ChartSkill : SkillCode
         IsAllowed = () => true;
     }
 
-    [McpServerTool, Description("Gets the available Chart Scripts")]
+    [McpServerTool(ReadOnly = true), Description("Gets the available Chart Scripts")]
     public static Dictionary<string, SimpleChatScript> GetChartScripts()
     {
         return ChartScriptLogic.Scripts.Select(s => new SimpleChatScript
@@ -29,7 +29,7 @@ public class ChartSkill : SkillCode
         }).ToDictionary(a => a.Key);
     }
 
-    [McpServerTool, Description("Convert ChartOptions to a url")]
+    [McpServerTool(ReadOnly = true), Description("Convert ChartOptions to a url")]
     public static string GetChartUrl(string chartOptions)
     {
         ChartOptions fo = ParseChartOptions(chartOptions);

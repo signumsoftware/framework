@@ -101,7 +101,7 @@ public class SubSkillEmbedded : EmbeddedEntity
     [ImplementedBy(typeof(SkillCustomizationEntity), typeof(SkillCodeEntity))]
     public Entity Skill { get; set; }
 
-    public SkillActivation Activation { get; set; }
+    public SkillInstructions Instructions { get; set; }
 }
 
 [AutoInit]

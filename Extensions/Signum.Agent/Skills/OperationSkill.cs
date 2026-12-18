@@ -16,7 +16,7 @@ IMPORTANT: Most user actions are operations on entities (typically also QueryNam
         IsAllowed = () => true;
     }
 
-    [McpServerTool, Description("Gets the type information of a type")]
+    [McpServerTool(ReadOnly = true), Description("Gets the type information of a type")]
     public static TypeInfoTS GetTypeInfo(string cleanTypeName, CancellationToken token)
     {
         Type type = GetTypeWithHint(cleanTypeName);

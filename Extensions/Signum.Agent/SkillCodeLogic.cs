@@ -150,7 +150,7 @@ public static class SkillCodeLogic
             .Select(ss => new DefaultSubSkillInfo
             {
                 ClassName = ss.Code.GetType().Name,
-                Activation = ss.Activation,
+                Instructions = ss.Instructions,
                 Info = GetDefaultSkillCodeInfo(ss.Code),
             })
             .ToList();
@@ -199,7 +199,7 @@ public class DefaultSkillCodeInfo
 public class DefaultSubSkillInfo
 {
     public string ClassName { get; set; } = null!;
-    public SkillActivation Activation { get; set; }
+    public SkillInstructions Instructions { get; set; }
     public DefaultSkillCodeInfo Info { get; set; } = null!;
 }
 

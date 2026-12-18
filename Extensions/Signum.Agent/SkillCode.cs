@@ -59,11 +59,11 @@ public abstract class SkillCode
     }
 
     // Populated from DB at resolve time, or from code when building a default tree for a factory.
-    public List<(SkillCode Code, SkillActivation Activation)> SubSkills { get; } = new();
+    public List<(SkillCode Code, SkillInstructions Instructions)> SubSkills { get; } = new();
 
-    public SkillCode WithSubSkill(SkillActivation activation, SkillCode sub)
+    public SkillCode WithSubSkill(SkillInstructions instructions, SkillCode sub)
     {
-        SubSkills.Add((sub, activation));
+        SubSkills.Add((sub, instructions));
         return this;
     }
 
@@ -76,15 +76,18 @@ public abstract class SkillCode
         if (SubSkills.Any())
         {
             var sb = new StringBuilder(text);
-            foreach (var (sub, activation) in SubSkills)
+            foreach (var (sub, instructions) in SubSkills)
             {
+                if (!sub.IsAllowed())
+                    continue;
+
                 sb.AppendLineLF("# Skill " + sub.Name);
                 sb.AppendLineLF("**Summary**: " + sub.ShortDescription);
                 sb.AppendLineLF();
-                if (activation == SkillActivation.Eager)
+                if (instructions == SkillInstructions.Inline)
                     sb.AppendLineLF(sub.GetInstruction(null));
                 else
-                    sb.AppendLineLF("Use the tool 'describe' to get more information about this skill and discover additional tools.");
+                    sb.AppendLineLF($"Before using this skill's tools, call the tool 'Describe' with skillName \"{sub.Name}\" to read its full instructions.");
             }
             return sb.ToString();
         }
@@ -120,16 +123,20 @@ public abstract class SkillCode
         return null;
     }
 
+    /// <summary>A tool of the allowed part of the tree, by name (case-insensitive).</summary>
     public AITool? FindTool(string toolName)
     {
-        var tool = GetTools().FirstOrDefault(t => t.Name.Equals(toolName, StringComparison.InvariantCultureIgnoreCase));
-        if (tool != null) return tool;
-        foreach (var (sub, _) in SubSkills)
-        {
-            var found = sub.FindTool(toolName);
-            if (found != null) return found;
-        }
-        return null;
+        return GetAllowedSkillsRecursive()
+            .SelectMany(s => s.Skill.GetTools())
+            .FirstOrDefault(t => t.Name.Equals(toolName, StringComparison.InvariantCultureIgnoreCase));
+    }
+
+    /// <summary>An allowed skill of this tree, what Describe may reveal. Takes "SearchSkill", "Search" or "search".</summary>
+    public SkillCode? FindAllowedSkill(string name)
+    {
+        static string Key(string n) => n.Replace("-", "").Let(a => a.EndsWith("Skill") ? a.Before("Skill") : a).ToLowerInvariant();
+        var wanted = Key(name);
+        return GetAllowedSkillsRecursive().Select(s => s.Skill).FirstOrDefault(s => Key(s.Name) == wanted);
     }
 
     public IEnumerable<SkillCode> GetSkillsRecursive()
@@ -140,28 +147,51 @@ public abstract class SkillCode
                 yield return s;
     }
 
-    public IEnumerable<SkillCode> GetEagerSkillsRecursive()
+    /// <summary>
+    /// The skills the current user may use, each with the OnDemand ancestor whose Describe carries its instructions
+    /// (null when they are already inline). A skill that is not allowed hides its subtree.
+    /// </summary>
+    public IEnumerable<(SkillCode Skill, SkillCode? DescribeVia)> GetAllowedSkillsRecursive(SkillCode? describeVia = null)
     {
-        yield return this;
-        foreach (var (sub, activation) in SubSkills)
-            if (activation == SkillActivation.Eager)
-                foreach (var s in sub.GetEagerSkillsRecursive())
-                    yield return s;
+        if (!IsAllowed())
+            yield break;
+
+        yield return (this, describeVia);
+        foreach (var (sub, instructions) in SubSkills)
+            foreach (var s in sub.GetAllowedSkillsRecursive(describeVia ?? (instructions == SkillInstructions.OnDemand ? sub : null)))
+                yield return s;
     }
 
-    public IEnumerable<AITool> GetToolsRecursive()
-    {
-        var list = GetTools().ToList();
-        foreach (var (sub, activation) in SubSkills)
-            if (activation == SkillActivation.Eager)
-                list.AddRange(sub.GetToolsRecursive());
-        return list;
-    }
+    /// <summary>
+    /// Every allowed tool of the tree. OnDemand defers a skill's INSTRUCTIONS, never its tools, so the list is stable for a
+    /// user and a model's prompt cache survives the conversation. A tool whose instructions are not inline says which
+    /// Describe to read first.
+    /// </summary>
+    public IEnumerable<AITool> GetToolsRecursive() =>
+        GetAllowedSkillsRecursive().SelectMany(s => s.Skill.GetTools(s.DescribeVia?.Name));
+
+    internal IEnumerable<McpServerTool> GetMcpServerToolsRecursive() =>
+        GetAllowedSkillsRecursive().SelectMany(s => s.Skill.GetMcpServerTools(s.DescribeVia?.Name));
+
+    HashSet<string>? readOnlyToolNames;
+    /// <summary>The tools declared [McpServerTool(ReadOnly = true)]: hosts may call them without asking the user.</summary>
+    HashSet<string> ReadOnlyToolNames => readOnlyToolNames ??= this.GetType()
+        .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+        .Where(m => m.GetCustomAttribute<McpServerToolAttribute>()?.ReadOnly == true)
+        .Select(m => m.Name)
+        .ToHashSet();
 
     IEnumerable<AITool>? cachedTools;
-    internal IEnumerable<AITool> GetTools()
+    System.Collections.Concurrent.ConcurrentDictionary<string, List<AITool>>? cachedHintedTools;
+
+    internal IEnumerable<AITool> GetTools() => cachedTools ??= CreateTools(null);
+
+    internal IEnumerable<AITool> GetTools(string? describeVia) => describeVia == null ? GetTools() :
+        (cachedHintedTools ??= new()).GetOrAdd(describeVia, d => CreateTools($" (Call Describe(\"{d}\") before first use.)"));
+
+    List<AITool> CreateTools(string? descriptionSuffix)
     {
-        return (cachedTools ??= this.GetType()
+        return this.GetType()
             .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(m => m.GetCustomAttribute<McpServerToolAttribute>() != null)
             .Select(m =>
@@ -172,15 +202,18 @@ public abstract class SkillCode
                     ? Delegate.CreateDelegate(delType, m)
                     : Delegate.CreateDelegate(delType, this, m);
                 string? description = m.GetCustomAttribute<DescriptionAttribute>()?.Description;
+                if (descriptionSuffix != null)
+                    description = (description + descriptionSuffix).Trim();
                 return (AITool)AIFunctionFactory.Create(del, m.Name, description, GetJsonSerializerOptions());
             })
-            .ToList());
+            .ToList();
     }
 
-    internal IEnumerable<McpServerTool> GetMcpServerTools() =>
-        GetTools().Select(t => McpServerTool.Create((AIFunction)t, new McpServerToolCreateOptions
+    internal IEnumerable<McpServerTool> GetMcpServerTools(string? describeVia = null) =>
+        GetTools(describeVia).Select(t => McpServerTool.Create((AIFunction)t, new McpServerToolCreateOptions
         {
             SerializerOptions = GetJsonSerializerOptions(),
+            ReadOnly = ReadOnlyToolNames.Contains(t.Name) ? true : null,
         }));
 
     static JsonSerializerOptions JsonSerializationOptions = new JsonSerializerOptions

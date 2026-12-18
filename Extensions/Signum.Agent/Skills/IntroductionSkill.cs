@@ -18,22 +18,17 @@ public class IntroductionSkill : SkillCode
         };
     }
 
-    [McpServerTool, Description("Gets the instructions for a skill and discovers its tools")]
+    [McpServerTool(ReadOnly = true), Description("Gets the instructions for a skill and discovers its tools")]
     public string Describe(string skillName)
     {
         if (skillName.Contains("error"))
             throw new Exception(skillName + " has an error");
 
-        var skill = this.FindSkill(skillName)
+        // Only an allowed skill: Describe must not reveal what the user cannot use.
+        var skill = this.FindAllowedSkill(skillName)
             ?? throw new KeyNotFoundException($"Skill '{skillName}' not found");
 
         return skill.GetInstruction(null);
-    }
-
-    [McpServerTool, Description("List available skills with a short description, start here to discover new tools.")]
-    public Dictionary<string, string> ListSkillNames()
-    {
-        return this.GetSkillsRecursive().ToDictionary(a => a.Name, a => a.ShortDescription);
     }
 }
 

@@ -41,7 +41,7 @@ public class CurrentServerContextSkill : SkillCode
        string CurrentUICulture
     );
 
-    [McpServerTool, Description("Returns the current local date/time, UTC date/time, and server time zone")]
+    [McpServerTool(ReadOnly = true), Description("Returns the current local date/time, UTC date/time, and server time zone")]
     public static CurrentServerContext GetCurrentServerContext()
     {
         var now = DateTime.Now;

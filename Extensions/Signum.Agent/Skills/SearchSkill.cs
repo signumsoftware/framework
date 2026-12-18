@@ -48,7 +48,7 @@ public class SearchSkill : SkillCode
         };
     }
 
-    [McpServerTool, Description("List all query names in a namespace")]
+    [McpServerTool(ReadOnly = true), Description("List all query names in a namespace")]
     public static List<string> ListQueryNames(string namespaceName)
     {
         return QueryLogic.Queries.GetAllowedQueryNames(fullScreen: true)
@@ -57,7 +57,7 @@ public class SearchSkill : SkillCode
             .ToList();
     }
 
-    [McpServerTool, Description("Gets query description")]
+    [McpServerTool(ReadOnly = true), Description("Gets query description")]
     public static QueryDescriptionTS QueryDescription(string queryKey)
     {
         try
@@ -74,7 +74,7 @@ public class SearchSkill : SkillCode
         }
     }
 
-    [McpServerTool, Description("Returns the Sub-Tokens of a QueryToken")]
+    [McpServerTool(ReadOnly = true), Description("Returns the Sub-Tokens of a QueryToken")]
     public static List<QueryTokenTS> SubTokens(string queryKey, string token)
     {
         try
@@ -109,7 +109,7 @@ public class SearchSkill : SkillCode
 
 
 
-    [McpServerTool, Description("Convert FindOptions to a url")]
+    [McpServerTool(ReadOnly = true), Description("Convert FindOptions to a url")]
     public static string GetFindOptionsUrl(FindOptions findOptions)
     {
         FindOptions fo = ParseFindOptions(findOptions);
@@ -129,7 +129,7 @@ public class SearchSkill : SkillCode
     }
 
 
-    [McpServerTool, Description("Executes a FindOptions and returns a dynamic ResultTable")]
+    [McpServerTool(ReadOnly = true), Description("Executes a FindOptions and returns a dynamic ResultTable")]
     public static ResultTableSimple GetResultTable(FindOptions findOptions)
     {
         FindOptions fo = ParseFindOptions(findOptions);

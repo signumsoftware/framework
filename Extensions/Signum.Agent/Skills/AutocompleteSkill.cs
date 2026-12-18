@@ -11,7 +11,7 @@ public class AutocompleteSkill : SkillCode
         IsAllowed = () => true;
     }
 
-    [McpServerTool, Description("Returns the lites (entities) of some type that contain subString")]
+    [McpServerTool(ReadOnly = true), Description("Returns the lites (entities) of some type that contain subString")]
     public async Task<List<Lite<Entity>>> AutoCompleteLite(string typeName, string subString, CancellationToken token)
     {
         var types = typeName.Split(",").Select(a => TypeLogic.GetType(a.Trim())).ToArray();

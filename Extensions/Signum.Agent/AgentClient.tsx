@@ -5,7 +5,7 @@ import { Operations, EntityOperationSettings } from '@framework/Operations';
 import * as AppContext from '@framework/AppContext';
 import { TypeContext } from '@framework/TypeContext';
 import { LanguageModelClient } from './LanguageModelClient';
-import { AgentSymbol, SkillActivation, SkillCodeEntity, SkillCustomizationEntity, SkillCustomizationOperation } from './Signum.Agent';
+import { AgentSymbol, SkillInstructions, SkillCodeEntity, SkillCustomizationEntity, SkillCustomizationOperation } from './Signum.Agent';
 
 export namespace AgentClient {
 
@@ -82,7 +82,7 @@ export interface ToolParameter {
 
 export interface SubSkillInfo {
   className: string;
-  activation: SkillActivation;
+  instructions: SkillInstructions;
   info: SkillCodeInfo;
 }
 

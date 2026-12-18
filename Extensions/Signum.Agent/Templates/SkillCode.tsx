@@ -3,7 +3,7 @@ import { TypeContext } from '@framework/TypeContext'
 import { useAPI } from '@framework/Hooks'
 import { SkillCodeEntity } from '../Signum.Agent'
 import { AgentClient, SkillCodeInfo, SubSkillInfo, ToolInfo } from '../AgentClient'
-import { SkillActivation } from '../Signum.Agent'
+import { SkillInstructions } from '../Signum.Agent'
 import ChatMarkdown from './ChatMarkdown'
 import { openModal, IModalProps } from '@framework/Modals'
 import { Modal } from 'react-bootstrap'
@@ -61,7 +61,7 @@ export function SkillCodeView(p: { info: SkillCodeInfo }): React.JSX.Element {
                   <td className="text-nowrap pe-2">
                     <SubSkillLink subSkill={ss} />
                   </td>
-                  <td className="text-muted text-nowrap">{SkillActivation.niceToString(ss.activation)}</td>
+                  <td className="text-muted text-nowrap">{SkillInstructions.niceToString(ss.instructions)}</td>
                 </tr>
               ))}
             </tbody>

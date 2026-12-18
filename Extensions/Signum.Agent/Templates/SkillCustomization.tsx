@@ -61,7 +61,7 @@ export default function SkillCustomization(p: { ctx: TypeContext<SkillCustomizat
       <InstructionsField ctx={ctx} info={skillCodeInfo} />
 
         <EntityTable ctx={ctx.subCtx(e => e.subSkills)} avoidFieldSet="h5" columns={[
-          { property: e => e.activation, template: ectx => <EnumLine ctx={ectx.subCtx(e => e.activation)} /> },
+          { property: e => e.instructions, template: ectx => <EnumLine ctx={ectx.subCtx(e => e.instructions)} /> },
           {
             property: e => e.skill, template: ectx =>
               <EntityLine ctx={ectx.subCtx(e => e.skill)} extraButtons={_c => {

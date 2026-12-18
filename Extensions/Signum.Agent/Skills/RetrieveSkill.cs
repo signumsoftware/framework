@@ -12,7 +12,7 @@ public class RetrieveSkill : SkillCode
         IsAllowed = () => true;
     }
 
-    [McpServerTool, Description("Returns a full entity (and his can executes) given its type and id")]
+    [McpServerTool(ReadOnly = true), Description("Returns a full entity (and his can executes) given its type and id")]
     public static async Task<EntityPackTS> RetrieveEntity(string typeName, string id, CancellationToken token)
     {
         try

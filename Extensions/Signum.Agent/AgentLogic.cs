@@ -119,7 +119,7 @@ public static class AgentLogic
                 ss.Skill is SkillCodeEntity sc ? (SkillCode)Activator.CreateInstance(sc.ToType())! :
                     throw new UnexpectedValueException(ss.Skill);
 
-            code.SubSkills.Add((subCode, ss.Activation));
+            code.SubSkills.Add((subCode, ss.Instructions));
         }
 
         return code;
@@ -181,11 +181,11 @@ public static class AgentLogic
             });
         }
 
-        foreach (var (sub, activation) in code.SubSkills)
+        foreach (var (sub, instructions) in code.SubSkills)
         {
             Entity skillLite = !sub.IsDefault() ? sub.ToCustomizationEntity() :
                 SkillCodeLogic.ToSkillCodeEntity(sub.GetType());
-            entity.SubSkills.Add(new SubSkillEmbedded { Skill = skillLite, Activation = activation });
+            entity.SubSkills.Add(new SubSkillEmbedded { Skill = skillLite, Instructions = instructions });
         }
 
         return entity;
@@ -250,10 +250,14 @@ public class SkillProperty_QueryListAttribute : SkillPropertyAttribute
     public override string? ValueHint => "Comma-separated query keys";
 }
 
-public enum SkillActivation
+/// <summary>
+/// Where a sub-skill's instructions go. Inline: in the parent's instructions. OnDemand: behind the tool Describe, so a
+/// large tree does not fill the context; its TOOLS are listed either way.
+/// </summary>
+public enum SkillInstructions
 {
-    Eager,
-    Lazy,
+    Inline,
+    OnDemand,
 }
 
 /// <summary>
@@ -266,80 +270,30 @@ public class UIToolAttribute : Attribute { }
 
 public static partial class SignumMcpServerBuilderExtensions
 {
+    /// <summary>
+    /// Serves the agent's skill tree over MCP: every tool the user may use, from the first request, so the list does not
+    /// change within a conversation (OnDemand skills defer their instructions to Describe, never their tools).
+    /// </summary>
     public static IMcpServerBuilder WithSignumSkill(this IMcpServerBuilder builder, AgentSymbol useCase)
     {
-        var sessionActivated = new ConcurrentDictionary<string, HashSet<string>>();
-
         SkillCode GetRoot() =>
             AgentLogic.GetEffectiveSkillCode(useCase)
             ?? throw new InvalidOperationException($"No active AgentSkillEntity with UseCase = {useCase.Key}");
 
-        IEnumerable<string> GetActivated(SkillCode code, string? sessionId) =>
-            sessionId != null && sessionActivated.TryGetValue(sessionId, out var s) ? s
-                : code.GetEagerSkillsRecursive().Select(s => s.Name).ToHashSet();
-
         return builder
-            .WithHttpTransport(options =>
-            {
-#pragma warning disable MCPEXP002
-                options.RunSessionHandler = async (httpContext, mcpServer, token) =>
-                {
-                    if (mcpServer.SessionId != null)
-                        sessionActivated[mcpServer.SessionId] = GetRoot().GetEagerSkillsRecursive().Select(s => s.Name).ToHashSet();
-                    try { await mcpServer.RunAsync(token); }
-                    finally
-                    {
-                        if (mcpServer.SessionId != null)
-                            sessionActivated.TryRemove(mcpServer.SessionId, out _);
-                    }
-                };
-#pragma warning restore MCPEXP002
-            })
             .WithListToolsHandler(async (ctx, ct) =>
             {
-                var root = GetRoot();
-                var activated = GetActivated(root, ctx.Server.SessionId);
-                var tools = activated
-                    .Select(name => root.FindSkill(name))
-                    .OfType<SkillCode>()
-                    .SelectMany(s => s.GetMcpServerTools())
-                    .Select(t => t.ProtocolTool)
-                    .ToList();
-
+                var tools = GetRoot().GetMcpServerToolsRecursive().Select(t => t.ProtocolTool).ToList();
                 return new ListToolsResult { Tools = tools };
             })
             .WithCallToolHandler(async (ctx, ct) =>
             {
                 var toolName = ctx.Params!.Name;
-                var root = GetRoot();
-                var activated = GetActivated(root, ctx.Server.SessionId);
-
-                var tool = activated
-                    .Select(name => root.FindSkill(name))
-                    .OfType<SkillCode>()
-                    .SelectMany(s => s.GetMcpServerTools())
-                    .FirstOrDefault(t => t.ProtocolTool.Name == toolName)
+                var tool = GetRoot().GetMcpServerToolsRecursive().FirstOrDefault(t => t.ProtocolTool.Name == toolName)
                     ?? throw new McpException($"Tool '{toolName}' not found");
 
-                CallToolResult result;
                 using (AgentLogic.IsMCP.Override(true))
-                    result = await tool.InvokeAsync(ctx, ct);
-
-                if (toolName == nameof(IntroductionSkill.Describe)
-                    && ctx.Params.Arguments?.TryGetValue("skillName", out var je) == true
-                    && je.GetString() is { } skillName
-                    && ctx.Server.SessionId is { } sessionId)
-                {
-                    var newSkill = root.FindSkill(skillName);
-                    if (newSkill != null && sessionActivated.TryGetValue(sessionId, out var skills))
-                    {
-                        foreach (var s in newSkill.GetEagerSkillsRecursive())
-                            skills.Add(s.Name);
-                        await ctx.Server.SendNotificationAsync(NotificationMethods.ToolListChangedNotification, ct);
-                    }
-                }
-
-                return result;
+                    return await tool.InvokeAsync(ctx, ct);
             });
     }
 }

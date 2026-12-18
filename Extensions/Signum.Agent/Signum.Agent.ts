@@ -179,11 +179,6 @@ export interface LanguageModelProviderSymbol extends Basics.Symbol {
   Type: "LanguageModelProvider";
 }
 
-export const SkillActivation: EnumType<SkillActivation> = new EnumType<SkillActivation>("SkillActivation");
-export type SkillActivation =
-  "Eager" |
-  "Lazy";
-
 export const SkillCodeEntity: Type<SkillCodeEntity> = new Type<SkillCodeEntity>("SkillCode");
 export interface SkillCodeEntity extends Entities.Entity {
   Type: "SkillCode";
@@ -206,6 +201,11 @@ export namespace SkillCustomizationOperation {
   export const CreateFromAgent : Operations.ConstructSymbol_From<SkillCustomizationEntity, AgentSymbol> = registerSymbol("Operation", "SkillCustomizationOperation.CreateFromAgent");
 }
 
+export const SkillInstructions: EnumType<SkillInstructions> = new EnumType<SkillInstructions>("SkillInstructions");
+export type SkillInstructions =
+  "Inline" |
+  "OnDemand";
+
 export const SkillPropertyEmbedded: Type<SkillPropertyEmbedded> = new Type<SkillPropertyEmbedded>("SkillPropertyEmbedded");
 export interface SkillPropertyEmbedded extends Entities.EmbeddedEntity {
   Type: "SkillPropertyEmbedded";
@@ -217,7 +217,7 @@ export const SubSkillEmbedded: Type<SubSkillEmbedded> = new Type<SubSkillEmbedde
 export interface SubSkillEmbedded extends Entities.EmbeddedEntity {
   Type: "SubSkillEmbedded";
   skill: Entities.Entity;
-  activation: SkillActivation;
+  instructions: SkillInstructions;
 }
 
 export const ToolCallEmbedded: Type<ToolCallEmbedded> = new Type<ToolCallEmbedded>("ToolCallEmbedded");

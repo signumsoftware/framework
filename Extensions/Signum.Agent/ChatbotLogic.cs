@@ -502,43 +502,8 @@ public class ConversationHistory
 
     public List<AITool> GetTools()
     {
-        if (RootSkill == null)
-            return [];
-
-        var activatedSkills = new HashSet<string>(
-            RootSkill.GetEagerSkillsRecursive().Select(s => s.Name));
-
-        foreach (var m in Messages)
-        {
-            if (m.Role == ChatMessageRole.Assistant)
-            {
-                foreach (var tc in m.ToolCalls)
-                {
-                    if (tc.ToolId == nameof(IntroductionSkill.Describe))
-                    {
-                        try
-                        {
-                            var args = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(tc.Arguments);
-                            if (args != null && args.TryGetValue("skillName", out var sn))
-                            {
-                                var skillName = sn.GetString()!;
-                                var newSkill = RootSkill.FindSkill(skillName);
-                                if (newSkill != null)
-                                    foreach (var s in newSkill.GetEagerSkillsRecursive())
-                                        activatedSkills.Add(s.Name);
-                            }
-                        }
-                        catch { }
-                    }
-                }
-            }
-        }
-
-        return activatedSkills
-            .Select(name => RootSkill.FindSkill(name))
-            .OfType<SkillCode>()
-            .SelectMany(skill => skill.GetTools())
-            .ToList();
+        // Every allowed tool, from the first message: OnDemand defers instructions only (see SkillCode.GetToolsRecursive).
+        return RootSkill?.GetToolsRecursive().ToList() ?? [];
     }
 
     ChatRole ToChatRole(ChatMessageRole role) => role switch
