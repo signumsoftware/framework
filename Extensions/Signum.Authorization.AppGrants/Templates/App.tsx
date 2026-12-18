@@ -30,9 +30,11 @@ export default function App(p: { ctx: TypeContext<AppEntity> }): React.JSX.Eleme
 
       <fieldset className="mt-3">
         <legend className="lead">{AppGrantsMessage.OAuthClient.niceToString()}</legend>
-        <AutoLine ctx={ctx.subCtx(a => a.clientId)} />
-        <AutoLine ctx={ctx.subCtx(a => a.clientType)} onChange={forceUpdate} />
-        <MultiValueLine ctx={ctx.subCtx(a => a.redirectUrls)} />
+        <AutoLine ctx={ctx.subCtx(a => a.origin)} readOnly />
+        {/* A client metadata document is the source of these: the next refresh would overwrite an edit. */}
+        <AutoLine ctx={ctx.subCtx(a => a.clientId)} readOnly={ctx.value.origin == "Metadata"} />
+        <AutoLine ctx={ctx.subCtx(a => a.clientType)} onChange={forceUpdate} readOnly={ctx.value.origin == "Metadata"} />
+        <MultiValueLine ctx={ctx.subCtx(a => a.redirectUrls)} readOnly={ctx.value.origin == "Metadata"} />
         {ctx.value.clientType == "Confidential" &&
           <EntityTable ctx={ctx.subCtx(a => a.clientSecrets)} create={false}
             columns={[

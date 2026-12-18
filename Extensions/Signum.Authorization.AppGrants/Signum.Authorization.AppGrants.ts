@@ -29,6 +29,7 @@ export interface AppEntity extends Entities.Entity {
   description: string | null;
   clientId: string;
   clientType: AppClientType;
+  origin: AppOrigin;
   clientSecrets: Entities.MList<AppClientSecretEmbedded>;
   redirectUrls: Entities.MList<string>;
   skipConsent: boolean;
@@ -43,6 +44,10 @@ export namespace AppGrantsMessage {
   export const _0IsNotAValidRedirectUrl: MessageKey = new MessageKey("AppGrantsMessage", "_0IsNotAValidRedirectUrl");
   export const PublicAppsHaveNoSecrets: MessageKey = new MessageKey("AppGrantsMessage", "PublicAppsHaveNoSecrets");
   export const _0RequestsAccess: MessageKey = new MessageKey("AppGrantsMessage", "_0RequestsAccess");
+  export const OnlyTo0: MessageKey = new MessageKey("AppGrantsMessage", "OnlyTo0");
+  export const IdentifiedBy0: MessageKey = new MessageKey("AppGrantsMessage", "IdentifiedBy0");
+  export const TheApp0IsWaitingForAnAdministratorToApproveIt: MessageKey = new MessageKey("AppGrantsMessage", "TheApp0IsWaitingForAnAdministratorToApproveIt");
+  export const Return: MessageKey = new MessageKey("AppGrantsMessage", "Return");
   export const Allow: MessageKey = new MessageKey("AppGrantsMessage", "Allow");
   export const Deny: MessageKey = new MessageKey("AppGrantsMessage", "Deny");
   export const GenerateSecret: MessageKey = new MessageKey("AppGrantsMessage", "GenerateSecret");
@@ -55,13 +60,20 @@ export namespace AppOperation {
   export const Save : Operations.ExecuteSymbol<AppEntity> = registerSymbol("Operation", "AppOperation.Save");
   export const Suspend : Operations.ExecuteSymbol<AppEntity> = registerSymbol("Operation", "AppOperation.Suspend");
   export const Reactivate : Operations.ExecuteSymbol<AppEntity> = registerSymbol("Operation", "AppOperation.Reactivate");
+  export const Approve : Operations.ExecuteSymbol<AppEntity> = registerSymbol("Operation", "AppOperation.Approve");
   export const CreateGrant : Operations.ConstructSymbol_From<GrantEntity, AppEntity> = registerSymbol("Operation", "AppOperation.CreateGrant");
 }
+
+export const AppOrigin: EnumType<AppOrigin> = new EnumType<AppOrigin>("AppOrigin");
+export type AppOrigin =
+  "Registered" |
+  "Metadata";
 
 export const AppState: EnumType<AppState> = new EnumType<AppState>("AppState");
 export type AppState =
   "Active" |
-  "Suspended";
+  "Suspended" |
+  "PendingApproval";
 
 export const GrantEntity: Type<GrantEntity> = new Type<GrantEntity>("Grant");
 export interface GrantEntity extends Entities.Entity {

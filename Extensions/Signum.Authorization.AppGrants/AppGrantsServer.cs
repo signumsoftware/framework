@@ -1,6 +1,7 @@
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
@@ -75,6 +76,10 @@ public static class AppGrantsServer
                 .AllowRefreshTokenFlow();
 
             options.RegisterScopes(Scopes.OfflineAccess);
+            // The resources and their scopes are registered by modules at runtime (ProtectedResources), after this runs:
+            // validated in ValidateAuthorizationRequest and AppGrantsController instead. Unknown scopes are ignored, as before.
+            options.DisableScopeValidation();
+            options.DisableResourceValidation();
 
             options.SetAuthorizationCodeLifetime(AppGrantsLogic.AuthorizationCodeLifetime)
                 .SetRefreshTokenLifetime(RefreshTokenLifetime);
@@ -97,6 +102,7 @@ public static class AppGrantsServer
             options.AddEventHandler<ValidateRevocationRequestContext>(b => b.UseInlineHandler(ValidateRevocationRequest));
             options.AddEventHandler<HandleRevocationRequestContext>(b => b.UseInlineHandler(HandleRevocationRequest));
             options.AddEventHandler<ApplyTokenResponseContext>(b => b.UseInlineHandler(ApplyTokenResponse));
+            options.AddEventHandler<HandleConfigurationRequestContext>(b => b.UseInlineHandler(HandleConfigurationRequest));
 
             var aspNetCore = options.UseAspNetCore()
                 .EnableAuthorizationEndpointPassthrough()
@@ -107,13 +113,56 @@ public static class AppGrantsServer
         });
     }
 
-    static ValueTask ValidateAuthorizationRequest(ValidateAuthorizationRequestContext context)
+    /// <summary>
+    /// The App (an https client_id is a client metadata document, see <see cref="AppGrantsLogic.GetAuthorizingAppAsync"/>), its redirect URL
+    /// and the protected resource it names, if any. An App pending approval passes, so the consent page can say so; the decision refuses it.
+    /// </summary>
+    static async ValueTask ValidateAuthorizationRequest(ValidateAuthorizationRequestContext context)
     {
-        var app = AppGrantsLogic.GetActiveApp(context.ClientId);
-        if (app == null)
+        AppEntity? app;
+        try
+        {
+            app = await AppGrantsLogic.GetAuthorizingAppAsync(context.ClientId, context.CancellationToken);
+        }
+        catch (InvalidClientException e)
+        {
+            context.Reject(Errors.InvalidClient, e.Message);
+            return;
+        }
+
+        if (app == null || app.State == AppState.Suspended)
             context.Reject(Errors.InvalidClient, "Unknown or suspended client_id");
         else if (!AppGrantsLogic.IsRegisteredRedirectUrl(app, context.RedirectUri))
             context.Reject(Errors.InvalidRequest, "The redirect_uri is not registered for this client");
+        else if (context.Request.GetResources() is { IsEmpty: false } resources &&
+            (resources.Length > 1 || ResolveResource(context.Transaction.GetHttpRequest()!.HttpContext, resources[0]) == null))
+            context.Reject(Errors.InvalidTarget, $"This server does not serve the resource {resources.ToString(" ")}");
+    }
+
+    /// <summary>
+    /// The protected resource a <c>resource</c> parameter names (RFC 8707): an absolute URL of this server, without fragment, whose path a
+    /// module registered (see <see cref="ProtectedResources"/>). Null otherwise.
+    /// </summary>
+    public static ProtectedResource? ResolveResource(HttpContext http, string value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Fragment != "")
+            return null;
+
+        if (!string.Equals(uri.Scheme, http.Request.Scheme, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(uri.Authority, http.Request.Host.Value, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        return ProtectedResources.Get(uri.AbsolutePath);
+    }
+
+    /// <summary>The metadata says that client metadata documents work, and lists the scopes of the protected resources.</summary>
+    static ValueTask HandleConfigurationRequest(HandleConfigurationRequestContext context)
+    {
+        foreach (var scope in ProtectedResources.All().SelectMany(r => r.Scopes))
+            context.Scopes.Add(scope);
+
+        if (AppGrantsLogic.ClientMetadata != null)
+            context.Metadata["client_id_metadata_document_supported"] = true;
 
         return default;
     }

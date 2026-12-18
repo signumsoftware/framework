@@ -24,12 +24,12 @@ export default function AuthorizePage(): React.JSX.Element {
       AppContext.navigate("/auth/login?back=" + encodeURIComponent(window.location.pathname + window.location.search));
   }, []);
 
-  const info = useAPI(() => user ? AppGrantsClient.API.authorizeInfo(query.client_id, query.redirect_uri) : Promise.resolve(undefined), []);
+  const info = useAPI(() => user ? AppGrantsClient.API.authorizeInfo(query.client_id, query.redirect_uri, query.resource) : Promise.resolve(undefined), []);
 
   const [grant, setGrant] = React.useState<GrantEntity>();
 
   React.useEffect(() => {
-    if (!info)
+    if (!info || info.pendingApproval)
       return;
 
     if (info.grant) {
@@ -80,14 +80,30 @@ export default function AuthorizePage(): React.JSX.Element {
     form.submit();
   }
 
-  const title = AppGrantsMessage._0RequestsAccess.niceToString().formatHtml(<strong className="text-primary">{info ? getToString(info.app) : "…"}</strong>);
+  const title = (
+    <div className="mb-4">
+      <h2 className="mb-1">{AppGrantsMessage._0RequestsAccess.niceToString().formatHtml(<strong className="text-primary">{info ? getToString(info.app) : "…"}</strong>)}</h2>
+      {/* The name comes from the App's own document, unverified: the host serving it is what identifies it. */}
+      {info?.clientHost && <p className="text-muted mb-1 sf-client-host">{AppGrantsMessage.IdentifiedBy0.niceToString().formatHtml(<strong>{info.clientHost}</strong>)}</p>}
+      {info?.resource && <p className="lead mb-1">{AppGrantsMessage.OnlyTo0.niceToString(info.resource)}</p>}
+    </div>
+  );
+
+  if (info?.pendingApproval)
+    return (
+      <div className="container mt-4" style={{ maxWidth: 720 }}>
+        {title}
+        <div className="alert alert-warning sf-pending-approval">{AppGrantsMessage.TheApp0IsWaitingForAnAdministratorToApproveIt.niceToString(getToString(info.app))}</div>
+        <button className="btn btn-secondary sf-return" onClick={() => submit("deny")}>{AppGrantsMessage.Return.niceToString()}</button>
+      </div>
+    );
 
   if (!info || !grant)
-    return <div className="container mt-4"><h2>{title}</h2></div>;
+    return <div className="container mt-4">{title}</div>;
 
   return (
     <div className="container mt-4" style={{ maxWidth: 720 }}>
-      <h2 className="mb-4">{title}</h2>
+      {title}
       <RenderEntity ctx={TypeContext.root(grant)} extraProps={{ consent: true }} />
       <div className="mt-3 d-flex gap-2">
         <button className="btn btn-primary sf-allow" onClick={() => allow(grant)}>{AppGrantsMessage.Allow.niceToString()}</button>

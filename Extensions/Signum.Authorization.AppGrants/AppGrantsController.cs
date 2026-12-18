@@ -31,9 +31,13 @@ public class AppGrantsController : ControllerBase
     /// with the original request, the user's Signum token, the chosen Grant and the decision.
     /// </summary>
     [HttpPost("api/connect/authorize"), SignumAllowAnonymous]
-    public IActionResult AuthorizePost()
+    public async Task<IActionResult> AuthorizePost()
     {
         var request = HttpContext.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("No OpenID request");
+
+        var app = (await AppGrantsLogic.GetAuthorizingAppAsync(request.ClientId, HttpContext.RequestAborted))!; // validated by OpenIddict
+        if (app.State == AppState.PendingApproval)
+            return Deny(Errors.AccessDenied, AppGrantsMessage.TheApp0IsWaitingForAnAdministratorToApproveIt.NiceToString(app));
 
         if ((string?)request["decision"] != "allow")
             return Deny(Errors.AccessDenied, "The user denied the access");
@@ -48,7 +52,6 @@ public class AppGrantsController : ControllerBase
             return Deny(Errors.AccessDenied, e.Message);
         }
 
-        var app = AppGrantsLogic.GetActiveApp(request.ClientId)!; // validated by OpenIddict
         var grant = AppGrantsLogic.GetActiveGrant(app.ToLite(), user.ToLite());
         if (grant == null || grant.Grant.Id.ToString() != (string?)request["grant"])
             return Deny(Errors.AccessDenied, "No active Grant of this user for this App");
@@ -60,7 +63,16 @@ public class AppGrantsController : ControllerBase
         identity.SetClaim(AppGrantsServer.CodeIdClaim, Guid.NewGuid().ToString());
 
         var principal = new ClaimsPrincipal(identity);
-        principal.SetScopes(request.GetScopes().Intersect([Scopes.OfflineAccess]));
+
+        // RFC 8707: the protected resource (validated by AppGrantsServer) goes into the code and the refresh token, and the access
+        // token is bound to it. What is asked AND offered is granted: offline_access and the resource's own scopes.
+        var resourceUri = request.GetResources().SingleOrDefault();
+        var resource = resourceUri == null ? null : AppGrantsServer.ResolveResource(HttpContext, resourceUri);
+        if (resourceUri != null)
+            principal.SetResources(resourceUri);
+
+        var offered = new[] { Scopes.OfflineAccess }.Concat(resource?.Scopes ?? []);
+        principal.SetScopes(request.GetScopes().Intersect(offered));
 
         return SignIn(principal, Scheme);
     }
@@ -93,13 +105,20 @@ public class AppGrantsController : ControllerBase
         if (app == null || grantInfo == null || !grantInfo.App.Is(app))
             return Deny(Errors.InvalidGrant, AppGrantsMessage.TheAccessOf0HasBeenRevoked.NiceToString(grant));
 
+        // RFC 8707: the token request may name the resource again, and then it must be the one consented to
+        var granted = principal.GetResources().SingleOrDefault();
+        if (request.GetResources() is { IsEmpty: false } asked && (asked.Length > 1 || asked[0] != granted))
+            return Deny(Errors.InvalidTarget, "The resource does not match the authorization request");
+
+        var audience = granted == null ? null : new Uri(granted).AbsolutePath.TrimEnd('/');
+
         UserEntity user;
         using (AuthLogic.Disable())
             user = Database.Retrieve<UserEntity>(PrimaryKey.Parse(principal.GetClaim(Claims.Subject)!, typeof(UserEntity)));
 
         try
         {
-            HttpContext.Items[AppGrantsServer.AccessTokenItem] = AuthTokenServer.CreateToken(user, out _, null, grant);
+            HttpContext.Items[AppGrantsServer.AccessTokenItem] = AuthTokenServer.CreateToken(user, out _, null, grant, audience);
         }
         catch (AuthenticationException e)
         {
@@ -115,22 +134,35 @@ public class AppGrantsController : ControllerBase
         public string? Description { get; init; }
         public bool SkipConsent { get; init; }
         public Lite<GrantEntity>? Grant { get; init; }
+        /// <summary>What the App asks access to, when it named a protected resource (an MCP server); otherwise the whole API.</summary>
+        public string? Resource { get; init; }
+        /// <summary>For an App registered by its client metadata document, the host serving it: what vouches for the App's name.</summary>
+        public string? ClientHost { get; init; }
+        /// <summary>The App waits for an administrator: the page says so and offers only to return.</summary>
+        public bool PendingApproval { get; init; }
     }
 
     /// <summary>What the consent page shows: the App and the user's active Grant for it, if any. For signed-in users, not for Apps.</summary>
     [HttpGet("api/appGrants/authorizeInfo")]
-    public AuthorizeInfo GetAuthorizeInfo(string client_id, string redirect_uri)
+    public async Task<AuthorizeInfo> GetAuthorizeInfo(string client_id, string redirect_uri, string? resource = null)
     {
-        var app = AppGrantsLogic.GetActiveApp(client_id, throwError: true)!;
+        var app = await AppGrantsLogic.GetAuthorizingAppAsync(client_id, HttpContext.RequestAborted)
+            ?? throw new ApplicationException($"Unknown client_id '{client_id}'");
+        if (app.State == AppState.Suspended)
+            throw new ApplicationException(AppGrantsMessage.TheApp0IsSuspended.NiceToString(app));
         if (!AppGrantsLogic.IsRegisteredRedirectUrl(app, redirect_uri))
             throw new ApplicationException("The redirect_uri is not registered for this client");
 
+        var pending = app.State == AppState.PendingApproval;
         return new AuthorizeInfo
         {
             App = app.ToLite(),
             Description = app.Description,
             SkipConsent = app.SkipConsent,
-            Grant = AppGrantsLogic.GetActiveGrant(app.ToLite(), UserEntity.Current)?.Grant,
+            Grant = pending ? null : AppGrantsLogic.GetActiveGrant(app.ToLite(), UserEntity.Current)?.Grant,
+            Resource = resource == null ? null : AppGrantsServer.ResolveResource(HttpContext, resource)?.NiceName(),
+            ClientHost = app.Origin == AppOrigin.Metadata ? new Uri(app.ClientId).Host : null,
+            PendingApproval = pending,
         };
     }
 

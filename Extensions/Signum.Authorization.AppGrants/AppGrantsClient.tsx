@@ -27,10 +27,17 @@ export namespace AppGrantsClient {
       description?: string;
       skipConsent: boolean;
       grant?: Lite<GrantEntity>;
+      /** What the App asks access to, when it named a protected resource (an MCP server); otherwise the whole API. */
+      resource?: string;
+      /** For an App registered by its client metadata document, the host serving it: what vouches for the App's name. */
+      clientHost?: string;
+      /** The App waits for an administrator: the page says so and offers only to return. */
+      pendingApproval: boolean;
     }
 
-    export function authorizeInfo(clientId: string, redirectUri: string): Promise<AuthorizeInfo> {
-      return ajaxGet({ url: "/api/appGrants/authorizeInfo?client_id=" + encodeURIComponent(clientId) + "&redirect_uri=" + encodeURIComponent(redirectUri) });
+    export function authorizeInfo(clientId: string, redirectUri: string, resource?: string): Promise<AuthorizeInfo> {
+      return ajaxGet({ url: "/api/appGrants/authorizeInfo?client_id=" + encodeURIComponent(clientId) + "&redirect_uri=" + encodeURIComponent(redirectUri) +
+        (resource ? "&resource=" + encodeURIComponent(resource) : "") });
     }
 
     export function generateSecret(app: Lite<AppEntity>, description: string | null): Promise<string> {

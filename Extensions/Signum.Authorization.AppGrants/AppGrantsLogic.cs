@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Security.Authentication;
 using System.Security.Cryptography;
@@ -66,6 +67,7 @@ public static class AppGrantsLogic
                 a.Id,
                 a.Name,
                 a.ClientId,
+                a.Origin,
                 a.State,
             });
 
@@ -145,6 +147,102 @@ public static class AppGrantsLogic
             return throwError ? throw new ApplicationException(AppGrantsMessage.TheApp0IsSuspended.NiceToString(app)) : null;
 
         return app;
+    }
+
+    /// <summary>
+    /// How an App is created for a client that registers itself with a client metadata document (CIMD), the way MCP hosts do.
+    /// Null turns CIMD off: an https client_id is then looked up like any other. By default every new App waits for an administrator.
+    /// </summary>
+    public static ClientMetadataOptions? ClientMetadata { get; set; } = new ClientMetadataOptions();
+
+    /// <summary>Fetches a client metadata document; replaceable in tests.</summary>
+    public static Func<string, CancellationToken, Task<ClientMetadataFetcher.Fetched>> FetchMetadata = ClientMetadataFetcher.FetchAsync;
+
+    static readonly ConcurrentDictionary<string, DateTime> MetadataFreshUntil = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The App an authorization request names, in any state (the caller refuses a suspended one and shows a pending one), or null when
+    /// there is none. A client_id that is an https URL is a client metadata document: on first use it creates the App, and later
+    /// fetches, once the previous one is stale, refresh its redirect URLs. An App an administrator created with such a client_id
+    /// (<see cref="AppOrigin.Registered"/>) is never fetched. Throws <see cref="InvalidClientException"/> for a refused document.
+    /// </summary>
+    public static async Task<AppEntity?> GetAuthorizingAppAsync(string? clientId, CancellationToken ct = default)
+    {
+        if (clientId.IsNullOrEmpty())
+            return null;
+
+        var existing = AppsByClientId.Value.TryGetC(clientId);
+        if (ClientMetadata == null || !ClientMetadataFetcher.IsClientIdUrl(clientId) || existing != null && existing.Origin != AppOrigin.Metadata)
+            return existing;
+        if (existing?.State == AppState.Suspended)
+            return existing;
+        if (existing != null && MetadataFreshUntil.TryGetValue(existing.ClientId, out var until) && until > Clock.Now)
+            return existing;
+
+        ClientMetadataFetcher.ParseClientIdUrl(clientId);
+        var fetched = await FetchMetadata(clientId, ct);
+        MetadataFreshUntil[clientId] = Clock.Now.Add(fetched.MaxAge);
+        var metadata = fetched.Metadata;
+
+        if (existing != null)
+        {
+            if (existing.RedirectUrls.SequenceEqual(metadata.RedirectUris))
+                return existing;
+
+            using (AuthLogic.Disable())
+            using (OperationSystemSession())
+            {
+                var app = existing.ToLite().Retrieve();
+                app.RedirectUrls = metadata.RedirectUris.ToMList();
+                app.Execute(AppOperation.Save);
+                return app;
+            }
+        }
+
+        var takenNames = AppsByClientId.Value.Values.Select(a => a.Name.ToLowerInvariant()).ToHashSet();
+        var newApp = NewMetadataApp(metadata, ClientMetadata, takenNames);
+        try
+        {
+            using (AuthLogic.Disable())
+            using (OperationSystemSession())
+                newApp.Execute(AppOperation.Save);
+        }
+        catch (UniqueKeyException)
+        {
+            // Two first requests at once: the other one created it
+            using (AuthLogic.Disable())
+                return Database.Query<AppEntity>().SingleOrDefaultEx(a => a.ClientId == clientId);
+        }
+        return newApp;
+    }
+
+    /// <summary>The system user's session if there is one, so the operation log says who created the App.</summary>
+    static IDisposable? OperationSystemSession() => AuthLogic.SystemUser is { } system ? UserHolder.UserSession(system) : null;
+
+    /// <summary>
+    /// The App for a client first seen through its metadata document, not saved: filled from the document, Active if
+    /// <see cref="ClientMetadataOptions.IsTrusted"/> says so (otherwise PendingApproval), then completed by <see cref="ClientMetadataOptions.CreateApp"/>.
+    /// </summary>
+    public static AppEntity NewMetadataApp(ClientMetadata metadata, ClientMetadataOptions options, HashSet<string> takenNames)
+    {
+        var app = new AppEntity
+        {
+            Name = UniqueAppName(metadata.ClientName, metadata.Host, takenNames),
+            ClientId = metadata.ClientId,
+            ClientType = AppClientType.Public,
+            Origin = AppOrigin.Metadata,
+            RedirectUrls = metadata.RedirectUris.ToMList(),
+            State = options.IsTrusted?.Invoke(metadata) == true ? AppState.Active : AppState.PendingApproval,
+        };
+        options.CreateApp?.Invoke(app, metadata);
+        return app;
+    }
+
+    /// <summary>The document's name, or with the host when another App has it (names are unique), at most 100 characters.</summary>
+    public static string UniqueAppName(string clientName, string host, HashSet<string> takenNames)
+    {
+        var candidates = new[] { clientName, $"{clientName} ({host})", host }.Select(n => n.Etc(100, ""));
+        return candidates.FirstOrDefault(n => !takenNames.Contains(n.ToLowerInvariant())) ?? $"{host} {Guid.NewGuid()}".Etc(100, "");
     }
 
     /// <summary>The user's active Grant for the App, or null.</summary>
@@ -270,16 +368,23 @@ public static class AppGrantsLogic
 
             new Execute(AppOperation.Save)
             {
-                FromStates = { AppState.Active, AppState.Suspended },
-                ToStates = { AppState.Active, AppState.Suspended },
+                FromStates = { AppState.Active, AppState.Suspended, AppState.PendingApproval },
+                ToStates = { AppState.Active, AppState.Suspended, AppState.PendingApproval },
                 CanBeNew = true,
                 CanBeModified = true,
                 Execute = (a, _) => { },
             }.Register();
 
+            new Execute(AppOperation.Approve)
+            {
+                FromStates = { AppState.PendingApproval },
+                ToStates = { AppState.Active },
+                Execute = (a, _) => a.State = AppState.Active,
+            }.Register();
+
             new Execute(AppOperation.Suspend)
             {
-                FromStates = { AppState.Active },
+                FromStates = { AppState.Active, AppState.PendingApproval },
                 ToStates = { AppState.Suspended },
                 Execute = (a, _) => a.State = AppState.Suspended,
             }.Register();
@@ -293,7 +398,9 @@ public static class AppGrantsLogic
 
             new Graph<GrantEntity>.ConstructFrom<AppEntity>(AppOperation.CreateGrant)
             {
-                CanConstruct = a => a.State != AppState.Active ? AppGrantsMessage.TheApp0IsSuspended.NiceToString(a) : null,
+                CanConstruct = a =>
+                    a.State == AppState.PendingApproval ? AppGrantsMessage.TheApp0IsWaitingForAnAdministratorToApproveIt.NiceToString(a) :
+                    a.State != AppState.Active ? AppGrantsMessage.TheApp0IsSuspended.NiceToString(a) : null,
                 Construct = (a, _) => new GrantEntity
                 {
                     App = a.ToLite(),
@@ -333,4 +440,24 @@ public static class AppGrantsLogic
             }.Register();
         }
     }
+}
+
+/// <summary>
+/// How Apps are created for clients that register with a client metadata document (see <see cref="AppGrantsLogic.ClientMetadata"/>).
+/// Both run once, when the client is first seen; later fetches only refresh its redirect URLs.
+/// </summary>
+public class ClientMetadataOptions
+{
+    /// <summary>
+    /// Whether the new App starts Active instead of PendingApproval, e.g. <c>m => m.Host == "claude.ai"</c>. The host is what identifies
+    /// the client; the name and the rest of the document are its own claims.
+    /// </summary>
+    public Func<ClientMetadata, bool>? IsTrusted { get; set; }
+
+    /// <summary>
+    /// Completes the new App before it is saved: its MIXINS (whatever the Host limits an App and its Grants by, not only a role),
+    /// Description, SkipConsent, even its State. It arrives filled from the document, in the state IsTrusted chose. To refuse the
+    /// client, throw an <see cref="InvalidClientException"/>: the browser gets it.
+    /// </summary>
+    public Action<AppEntity, ClientMetadata>? CreateApp { get; set; }
 }

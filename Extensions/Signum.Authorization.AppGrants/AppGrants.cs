@@ -18,13 +18,15 @@ public class AppEntity : Entity
     [StringLengthValidator(MultiLine = true)]
     public string? Description { get; set; }
 
-    /// <summary>The OAuth <c>client_id</c> of the App.</summary>
+    /// <summary>The OAuth <c>client_id</c> of the App. For a <see cref="AppOrigin.Metadata"/> App, the URL of its client metadata document.</summary>
     [UniqueIndex]
     [StringLengthValidator(Min = 1, Max = 200)]
     public string ClientId { get; set; }
 
     /// <summary>Confidential Apps (with a backend) authenticate with a secret at the token endpoint; public ones (CLI, MCP, single-page apps) cannot hold one.</summary>
     public AppClientType ClientType { get; set; }
+
+    public AppOrigin Origin { get; set; }
 
     /// <summary>Only for confidential Apps. Several, so that a secret can be rotated without downtime. Stored as hashes only.</summary>
     [PreserveOrder]
@@ -88,10 +90,24 @@ public class AppClientSecretEmbedded : EmbeddedEntity
     public override string ToString() => $"{Description} ({CreationDate.ToShortDateString()})";
 }
 
+/// <summary>PendingApproval: created from a client metadata document (CIMD) and not yet approved by an administrator.</summary>
 public enum AppState
 {
     Active,
     Suspended,
+    PendingApproval,
+}
+
+/// <summary>How the App came to exist.</summary>
+public enum AppOrigin
+{
+    /// <summary>Created by an administrator.</summary>
+    Registered,
+    /// <summary>
+    /// Created on first use from its client metadata document: the <c>client_id</c> is an https URL serving its name and redirect URLs
+    /// (OAuth Client ID Metadata Documents, the registration MCP hosts use). The document stays the source of the redirect URLs.
+    /// </summary>
+    Metadata,
 }
 
 [AutoInit]
@@ -100,6 +116,7 @@ public static class AppOperation
     public static readonly ExecuteSymbol<AppEntity> Save;
     public static readonly ExecuteSymbol<AppEntity> Suspend;
     public static readonly ExecuteSymbol<AppEntity> Reactivate;
+    public static readonly ExecuteSymbol<AppEntity> Approve;
     public static readonly ConstructSymbol<GrantEntity>.From<AppEntity> CreateGrant;
 }
 
@@ -195,6 +212,14 @@ public enum AppGrantsMessage
     PublicAppsHaveNoSecrets,
     [Description("{0} requests access")]
     _0RequestsAccess,
+    [Description("Only to {0}")]
+    OnlyTo0,
+    [Description("Identified by {0}")]
+    IdentifiedBy0,
+    [Description("The App {0} is waiting for an administrator to approve it")]
+    TheApp0IsWaitingForAnAdministratorToApproveIt,
+    [Description("Return")]
+    Return,
     [Description("Allow")]
     Allow,
     [Description("Deny")]
