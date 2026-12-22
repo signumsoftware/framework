@@ -94,6 +94,10 @@ public static class AgentMcpServer
             ["resource_name"] = niceName(),
         }));
 
+        // Any other resource has no metadata. Without this the fallback of the SPA answers its page with 200, and a host configured with a wrong
+        // address goes on to log in for a resource that does not exist.
+        app.MapGet("/.well-known/oauth-protected-resource/{**other}", () => Results.NotFound());
+
         IResult Challenge(HttpContext http, string? error, string? description)
         {
             var parts = new List<string>();
@@ -140,6 +144,13 @@ public static class AgentMcpServer
             }
         });
         group.MapMcp();
+        // Stateless: there is no stream to GET nor session to DELETE. Through the filter, so a host that probes with GET (Codex does) finds
+        // the challenge, and not a 404 as if there were no server here.
+        group.MapMethods("", ["GET", "DELETE"], (HttpContext http) =>
+        {
+            http.Response.Headers.Allow = "POST";
+            return Results.StatusCode(StatusCodes.Status405MethodNotAllowed);
+        });
         return group;
     }
 }
