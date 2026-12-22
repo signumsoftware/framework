@@ -115,7 +115,7 @@ export function getDateLocalizer(maxTwoDigitYear?: number): ReactWidgets.DateLoc
 export const firstDay: { [isoCode: string]: "mon" | "sat" | "sun" | "fri" } = {
   "001": "mon",
   "AD": "mon",
-  "AE": "sat",
+  "AE": "mon",
   "AF": "sat",
   "AG": "sun",
   "AI": "mon",
