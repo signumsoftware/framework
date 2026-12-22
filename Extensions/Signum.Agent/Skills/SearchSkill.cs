@@ -377,6 +377,7 @@ public class FilterOption
 {
     public string? Token { get; set; } = null!;
     public FilterOperation? Operation { get; set; }
+    [Description("The value to compare with, of the type of the token: text, number, boolean, date as ISO 8601 text, enum value as text, or an entity as a Lite { EntityType, id }. A list for IsIn / IsNotIn; [from, to] for Between / BetweenNoEnd, with null for an open end. Leave it out to compare with null.")]
     public object? Value { get; set; }
     public FilterGroupOperation? GroupOperation { get; set; }
     public List<FilterOption> Filters { get; set; } = new();

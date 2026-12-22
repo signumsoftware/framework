@@ -35,9 +35,12 @@ public abstract class SkillCode
     string? originalInstructions;
     public string OriginalInstructions
     {
-        get { return originalInstructions ??= File.ReadAllText(Path.Combine(SkillsDirectory, this.GetType().Name.Before("Skill") + ".md")); }
+        get { return originalInstructions ??= ReadInstructionsFile(this.GetType().Name.Before("Skill") + ".md"); }
         set { originalInstructions = value; }
     }
+
+    protected static string ReadInstructionsFile(string fileName) => File.ReadAllText(Path.Combine(SkillsDirectory, fileName));
+
     public bool IsDefault()
     {
         if (SubSkills.Count > 0) return false;
@@ -204,7 +207,13 @@ public abstract class SkillCode
                 string? description = m.GetCustomAttribute<DescriptionAttribute>()?.Description;
                 if (descriptionSuffix != null)
                     description = (description + descriptionSuffix).Trim();
-                return (AITool)AIFunctionFactory.Create(del, m.Name, description, GetJsonSerializerOptions());
+                return (AITool)AIFunctionFactory.Create(del, new AIFunctionFactoryOptions
+                {
+                    Name = m.Name,
+                    Description = description,
+                    SerializerOptions = GetJsonSerializerOptions(),
+                    JsonSchemaCreateOptions = ToolSchema.Options,
+                });
             })
             .ToList();
     }
