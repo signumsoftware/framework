@@ -161,6 +161,10 @@ public static class AppGrantsServer
         foreach (var scope in ProtectedResources.All().SelectMany(r => r.Scopes))
             context.Scopes.Add(scope);
 
+        // Public Apps (CLI, MCP hosts) authenticate with PKCE only; in degraded mode OpenIddict lists just the methods with credentials
+        context.TokenEndpointAuthenticationMethods.Add(ClientAuthenticationMethods.None);
+        context.RevocationEndpointAuthenticationMethods.Add(ClientAuthenticationMethods.None);
+
         if (AppGrantsLogic.ClientMetadata != null)
             context.Metadata["client_id_metadata_document_supported"] = true;
 

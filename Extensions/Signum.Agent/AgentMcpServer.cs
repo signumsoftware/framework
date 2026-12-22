@@ -27,7 +27,10 @@ public static class AgentMcpServer
         /// <summary>Who may use it: without the permission the request is a plain 403. Null: every authenticated user.</summary>
         public PermissionSymbol? Permission { get; set; }
 
-        /// <summary>The authorization servers in the metadata. Default: this application (its origin and path base).</summary>
+        /// <summary>
+        /// The authorization servers in the metadata, exactly as each one names itself in its <c>issuer</c>: clients compare them character by
+        /// character (RFC 8414 §3.3). Default: this application, with the trailing slash OpenIddict gives its issuer.
+        /// </summary>
         public Func<HttpContext, string[]>? AuthorizationServers { get; set; }
 
         /// <summary>The scopes a host should ask for.</summary>
@@ -85,7 +88,7 @@ public static class AgentMcpServer
         app.MapGet("/.well-known/oauth-protected-resource" + path, (HttpContext http) => Results.Json(new Dictionary<string, object>
         {
             ["resource"] = Origin(http) + http.Request.PathBase + path,
-            ["authorization_servers"] = options.AuthorizationServers?.Invoke(http) ?? [Origin(http) + http.Request.PathBase],
+            ["authorization_servers"] = options.AuthorizationServers?.Invoke(http) ?? [Origin(http) + http.Request.PathBase + "/"],
             ["scopes_supported"] = options.Scopes,
             ["bearer_methods_supported"] = new[] { "header" },
             ["resource_name"] = niceName(),
