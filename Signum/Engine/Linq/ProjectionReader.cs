@@ -69,6 +69,10 @@ internal class ProjectionRowEnumerator<T> : IProjectionRow, IEnumerator<T>
         {
             this.Row++;
             this.current = this.projector(this); //InvalidOperationException? Press F5
+
+            // Row fully read: later exceptions (e.g. Single/First, retriever) are not caused by any column
+            this.Reader.LastOrdinal = null;
+            this.Reader.LastMethodName = null;
             return true;
         }
         return false;
