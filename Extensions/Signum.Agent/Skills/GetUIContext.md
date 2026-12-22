@@ -1,6 +1,6 @@
 ### Browser UI Context
 
-The tool `getUIContext` retrieves live context from the user's browser session:
+The tool `GetUIContext` retrieves live context from the user's browser session:
 
 - **url**: the current page URL the user is looking at
 - **language**: the browser's preferred language (e.g. `en-US`)

@@ -1,8 +1,8 @@
 ### Get TypeInfo
 
-The tool `getTypeInfo` Returns the metadata information for a type, including the operations defined for this type.
+The tool `GetTypeInfo` Returns the metadata information for a type, including the operations defined for this type.
 
-IMPORTANT: Always call `getTypeInfo` of the type you want to operate on, to understand the operations available and the structure of the entity.
+IMPORTANT: Always call `GetTypeInfo` of the type you want to operate on, to understand the operations available and the structure of the entity.
 
 Every field in the explored type has, among other properties: 
 * `name` field: Identifies the field, of the sub-field for embedded entities / collections / mixins. For example: 
@@ -17,14 +17,14 @@ Every field in the explored type has, among other properties:
   * `isFullEntity`: A full entity (using `Type`) is expected. You may need to use `RetrieveEntity` tool!. 
    * `isEmbedded`: An embedded entity is expected (no id).
 
-For `isFullEntity` consider calling `getTypeInfo` for the related type(s). 
+For `isFullEntity` consider calling `GetTypeInfo` for the related type(s). 
 
 ### Quick checklist
 
-1. Call `getTypeInfo` for the target type (and related full entities).
+1. Call `GetTypeInfo` for the target type (and related full entities).
 2. Build JSON using camelCase fields, keeping `Type` in PascalCase.
 3. For MLists, use `{ rowId, element }` items.
-4. Execute with `executeOperation` or construct first using `operation_Construct`.
+4. Execute with `Operation_Execute` or construct first using `Operation_Construct`.
 
 ### Key rules
 
@@ -36,7 +36,7 @@ For `isFullEntity` consider calling `getTypeInfo` for the related type(s).
 
 ### Example: From TypeInfo to entity JSON
 
-Suppose `getTypeInfo("Book")` returns a simplified shape like this:
+Suppose `GetTypeInfo("Book")` returns a simplified shape like this:
 
 ```json
 {
@@ -118,9 +118,9 @@ A compatible entity JSON (fields only, omitting `canExecute`, `propsMeta`, and o
 
 #### Execute operations on entities
 
-The tool `executeOperation` allows you to modify the state or data of an entity by executing an operation.
+The tool `Operation_Execute` allows you to modify the state or data of an entity by executing an operation.
 
-If the operation accepts modifications (canBeModified = true), you can return the modified entity in JSON format. Follow the Key rules above, and preserve `ticks` when you do so. When calling `executeOperation` you only need to send the `entity`, not the `canExecute` dictionary. 
+If the operation accepts modifications (canBeModified = true), you can return the modified entity in JSON format. Follow the Key rules above, and preserve `ticks` when you do so. When calling `Operation_Execute` pass only the `entity` part of the result as `entityJson`, not the `canExecute` dictionary, and the key of the operation (e.g. `UserOperation.Save`) as `operationKey`. 
 
 
 #### Modifying MList
@@ -154,23 +154,23 @@ For some types, custom constructor operations cound be defined:
 
 #### Construct
 
-The tool `operation_Construct` creates a new entity of a given type using a constructor operation (i.e. an operation of kind `ConstructOperation`).
+The tool `Operation_Construct` creates a new entity of a given type using a constructor operation (i.e. an operation of kind `ConstructOperation`).
 
 Use it when you need to create a fresh entity and the type has a registered constructor operation (typically named `<TypeName>.Create`). The operation may apply default values or business logic during construction.
 
-Returns an `EntityPackTS` with the newly created (unsaved) entity and its `canExecute` dictionary. To persist the entity, follow up with `operation_Execute` using a save operation.
+Returns an `EntityPackTS` with the newly created (unsaved) entity and its `canExecute` dictionary. To persist the entity, follow up with `Operation_Execute` using a save operation.
 
 #### ConstructFrom
 
-The tool `operation_ConstructFrom` creates a new entity derived from an existing one using a `ConstructFromOperation`.
+The tool `Operation_ConstructFrom` creates a new entity derived from an existing one using a `ConstructFromOperation`.
 
-Use it when the new entity is logically created *from* another entity (e.g. creating an `Order` from a `Customer`, or cloning/converting an entity). The source entity is passed as JSON (same rules as `executeOperation` apply: include `Type`, `id`, `ticks`, `modified`).
+Use it when the new entity is logically created *from* another entity (e.g. creating an `Order` from a `Customer`, or cloning/converting an entity). The source entity is passed as JSON (same rules as `Operation_Execute` apply: include `Type`, `id`, `ticks`, `modified`).
 
-Returns an `EntityPackTS` with the newly constructed entity and its `canExecute` dictionary. The source entity is not modified. To persist the result, follow up with `operation_Execute` using a save operation.
+Returns an `EntityPackTS` with the newly constructed entity and its `canExecute` dictionary. The source entity is not modified. To persist the result, follow up with `Operation_Execute` using a save operation.
 
 #### ConstructFromMany
 
-The tool `operation_ConstructFromMany` creates a new entity derived from a collection of existing entities using a `ConstructFromManyOperation`.
+The tool `Operation_ConstructFromMany` creates a new entity derived from a collection of existing entities using a `ConstructFromManyOperation`.
 
 Use it when an operation logically aggregates or merges several source entities into a new one (e.g. creating a combined shipment from multiple orders). The sources are passed as a JSON array of Lites:
 
@@ -181,12 +181,12 @@ Use it when an operation logically aggregates or merges several source entities 
 ]
 ```
 
-All lites must be of the same entity type. Returns an `EntityPackTS` with the newly constructed entity and its `canExecute` dictionary. The source entities are not modified. To persist the result, follow up with `operation_Execute` using a save operation.
+All lites must be of the same entity type. Returns an `EntityPackTS` with the newly constructed entity and its `canExecute` dictionary. The source entities are not modified. To persist the result, follow up with `Operation_Execute` using a save operation.
 
 ### Delete
 
-The tool `operation_Delete` permanently deletes an entity using a delete operation (i.e. an operation of kind `DeleteOperation`).
+The tool `Operation_Delete` permanently deletes an entity using a delete operation (i.e. an operation of kind `DeleteOperation`).
 
-Pass the entity as JSON (same rules as `executeOperation` apply). Returns nothing on success.
+Pass the entity as JSON (same rules as `Operation_Execute` apply). Returns nothing on success.
 
 **This action is irreversible** — always confirm with the user before calling this tool. Check the `canExecute` dictionary (from a prior retrieve or execute) to verify the delete operation is allowed before attempting it.

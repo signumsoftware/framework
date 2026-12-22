@@ -14,15 +14,15 @@ Here are some tables that can be use as root query grouped by namespace;
 
 <LIST_ROOT_QUERIES>
 
-You can use `list_query_names` by namespace to get more options if you think the root query is not in the list above.
+You can use `ListQueryNames` by namespace to get more options if you think the root query is not in the list above.
 
-Note: Not all queries represent types, the ones with a (ImplementedBy) can be used as `queryName` but not as `typeName` in `autoCompleteLite`.
+Note: Not all queries represent types, the ones with a (ImplementedBy) can be used as `queryName` but not as `typeName` in `AutoCompleteLite`.
 
 Think which ones could be good candidates, you can ask the user to clarify.
 
 ## Get QueryDescription (metadata)
 
-Once you have the root query name, you can get the query metadata using the `queryDescription` tool.
+Once you have the root query name, you can get the query metadata using the `QueryDescription` tool.
 
 This tool will provide you with all the columns of this query. Typically there is a `Entity` column that will give you the main entity of the row. 
 
@@ -30,17 +30,17 @@ The tool also expands sub-tokens automatically using some heuristics.
 
 ## Exploring sub-tokens
 
-If you need to explore more, you can use the `subTokens` tool to get the properties of a related entity or any other sub-token. 
+If you need to explore more, you can use the `SubTokens` tool to get the properties of a related entity or any other sub-token. 
 
 But maybe you don't need it, this are the sub-tokens you can expect for each `filterType`, ignoring Aggregates: 
 
-* `Lite`: use `subTokens` so explore the sub-properties.
+* `Lite`: use `SubTokens` so explore the sub-properties.
 * `DateTime`: have many sub-tokens:
 	* `Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`, `Millisecond` (number)
 	* `MonthStart`, `Date`, `HourStart`, `MinuteStart`, `SecondStart` (date)
 * `String`: only have one sub-token: `Length` (number)
 * `Enums`, `Boolean`, `Guid`: typically have no sub-tokens. 
-* `Integer` / `Decimal`: Numbers have sub-tokens for grouping by range like `Step100`. If you need this functionality use `subTokens`. 
+* `Integer` / `Decimal`: Numbers have sub-tokens for grouping by range like `Step100`. If you need this functionality use `SubTokens`. 
 * Collection have many sub-tokens 
 	* `Count`: The number of elements in the collection
 	* `Element`: Joins (using outer apply / outer join) with the collection table effectively multiplying the number of results. Beware or cartessian multiplication if you use `Element` in two independent collections. If more than one filter/order/column repeat the same `Element` expression, the same join will be re-used. `Element2`, `Element3` are usfull in the rare cases that you want to make independent joins to the collection table. 
@@ -101,11 +101,11 @@ export type FilterOperation =
 
 Each filter condition has:
 
-* A token (`fullToken`) from `queryDescription` or `subTokens`.
+* A token (`fullToken`) from `QueryDescription` or `SubTokens`.
 * An operation that should be compatible with the type of the token. If not set `EqualtTo` is assumed. Tip: `Contains` is only for strings, for collections use `.Any` in the token and `EqualTo` in operation.`
 * A value that should match the type of the token, extept for `IsIn` or `IsNotIn` that should be an array of values. If not set `null` is assumed. 
-	* When filtering by an entity, you need to get a `Lite<T>`, you can get one using the tool `autoCompleteLite`. Check 'Finding simple entities by name' below.
-	* When filtering by an enum, you need to get a valid enum value. Fortunately, you can use `subTokens` on the enum token to get all the different values twice, since each enum value `X` has a `CountX` and `CountNotX` aggregates. 
+	* When filtering by an entity, you need to get a `Lite<T>`, you can get one using the tool `AutoCompleteLite`. Check 'Finding simple entities by name' below.
+	* When filtering by an enum, you need to get a valid enum value. Fortunately, you can use `SubTokens` on the enum token to get all the different values twice, since each enum value `X` has a `CountX` and `CountNotX` aggregates. 
 
 ```TS
 export interface FilterGroupOption {
@@ -272,10 +272,10 @@ There are three modes:
 
 The final results is typically to convert the `FindOptions` to a url that can be used in a browser.
 
-You can use the tool `getFindOptionsUrl`. It will validate the `FindOptions` and return either an error message or the url.
+You can use the tool `GetFindOptionsUrl`. It will validate the `FindOptions` and return either an error message or the url.
 
 Once you have the url, use a markdown link to show it to the user.
 
 ### Executing a query and returning the results as a table
 
-If needed, you can execute a query and get the result as a table to compose a result message using the `getResultTable` tool.
+If needed, you can execute a query and get the result as a table to compose a result message using the `GetResultTable` tool.

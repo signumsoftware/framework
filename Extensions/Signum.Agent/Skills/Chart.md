@@ -4,7 +4,7 @@ After you have identified the root query, and the columns you want to display, y
 
 ## Get ChartScripts
 
-Call the tool `getChartScripts` to get the list of available ChartScripts.
+Call the tool `GetChartScripts` to get the list of available ChartScripts.
 
 Each chart has a key and a list of columns it requires. 
 

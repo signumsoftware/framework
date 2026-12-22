@@ -1,6 +1,6 @@
 ### Inline Confirmation
 
-The tool `confirm` shows a confirmation dialog **inline in the conversation** before proceeding with a sensitive or irreversible action.
+The tool `Confirm` shows a confirmation dialog **inline in the conversation** before proceeding with a sensitive or irreversible action.
 
 Parameters:
 - **title**: short heading for the action (e.g. `"Delete order"`)

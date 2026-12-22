@@ -58,28 +58,28 @@ public class SearchSkill : SkillCode
     }
 
     [McpServerTool(ReadOnly = true), Description("Gets query description")]
-    public static QueryDescriptionTS QueryDescription(string queryKey)
+    public static QueryDescriptionTS QueryDescription(string queryName)
     {
         try
         {
-            var qn = QueryLogic.ToQueryName(queryKey);
+            var qn = QueryLogic.ToQueryName(queryName);
             var description = QueryLogic.Queries.QueryDescription(qn);
             var result = new QueryDescriptionTS(description);
             return result;
         }
         catch (Exception e)
         {
-            AddQueryKeyHint(e, queryKey);
+            AddQueryNameHint(e, queryName);
             throw;
         }
     }
 
     [McpServerTool(ReadOnly = true), Description("Returns the Sub-Tokens of a QueryToken")]
-    public static List<QueryTokenTS> SubTokens(string queryKey, string token)
+    public static List<QueryTokenTS> SubTokens(string queryName, string token)
     {
         try
         {
-            var qn = QueryLogic.ToQueryName(queryKey);
+            var qn = QueryLogic.ToQueryName(queryName);
             var qd = QueryLogic.Queries.QueryDescription(qn);
 
             var t = QueryUtils.Parse(token, qd, SubTokensOptions.All);
@@ -90,16 +90,16 @@ public class SearchSkill : SkillCode
         }
         catch (Exception e)
         {
-            AddQueryKeyHint(e, queryKey);
+            AddQueryNameHint(e, queryName);
             throw;
         }
     }
 
-    static void AddQueryKeyHint(Exception e, string queryKey)
+    static void AddQueryNameHint(Exception e, string queryName)
     {
         var similar = QueryLogic.Queries.GetAllowedQueryNames(fullScreen: true)
             .Select(q => QueryUtils.GetKey(q))
-            .Where(k => k.Contains(queryKey, StringComparison.OrdinalIgnoreCase))
+            .Where(k => k.Contains(queryName, StringComparison.OrdinalIgnoreCase))
             .Take(5)
             .ToList();
 

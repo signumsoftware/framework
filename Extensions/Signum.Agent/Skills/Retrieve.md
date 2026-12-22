@@ -1,6 +1,6 @@
 ### Retrieving Entities by Type and Id
 
-The tool `retrieveEntity` allows you to obtain a full entity given its type and id. 
+The tool `RetrieveEntity` allows you to obtain a full entity given its type and id. 
 
 Together with the entity is returned a `canExecute` dictionary that contains the evaluation of all the preconditions to execute operations defined for that entity type.
 
