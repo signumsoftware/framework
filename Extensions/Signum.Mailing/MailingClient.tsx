@@ -14,13 +14,13 @@ import { EmailSenderConfigurationEntity, EmailAddressEmbedded } from './Signum.M
 import * as OmniboxSpecialAction from '@framework/OmniboxSpecialAction'
 import { AuthClient } from '../Signum.Authorization/AuthClient'
 import { EvalClient } from '../Signum.Eval/EvalClient'
-import { QuickLinkClient, QuickLinkExplore } from '@framework/QuickLinkClient'
+import { QuickLinkClient, QuickLinkContext, QuickLinkExplore } from '@framework/QuickLinkClient'
 import { UserAssetClient } from '../Signum.UserAssets/UserAssetClient'
 import { ImportComponent } from '@framework/ImportComponent'
 import { ModifiableEntity } from "@framework/Signum.Entities";
 import { ContextualItemsContext, MenuItemBlock, ContextualMenuItem } from "@framework/SearchControl/ContextualItems";
 import { ModelEntity } from "@framework/Signum.Entities";
-import { QueryRequest } from "@framework/FindOptions";
+import { FindOptions, QueryRequest } from "@framework/FindOptions";
 import * as ContexualItems from '@framework/SearchControl/ContextualItems'
 import MailingMenu from "./MailingMenu";
 import { Dropdown } from 'react-bootstrap';
@@ -34,6 +34,13 @@ export namespace MailingClient {
   
   
   export const allTypes: string[] = [];
+
+  export const customFindOptions: { [typeName: string]: (ctx: QuickLinkContext<any>) => FindOptions } = {};
+
+  /** Replaces the FindOptions of the EmailMessage quick link for a type, for example to include the emails of related entities */
+  export function registerCustomFindOptions<T extends Entity>(type: Type<T>, findOptions: (ctx: QuickLinkContext<T>) => FindOptions): void {
+    customFindOptions[getTypeName(type)] = findOptions;
+  }
   
   export function start(options: {
     routes: RouteObject[],
@@ -127,8 +134,8 @@ export namespace MailingClient {
     if (Finder.isFindable(EmailMessageEntity, false)) {
       var cachedAllTypes: Promise<string[]>;
       QuickLinkClient.registerGlobalQuickLink(entityType => (cachedAllTypes ??= API.getAllTypes())
-        .then(types => !types.contains(entityType) ? [] :
-          [new QuickLinkExplore(EmailMessageEntity, ctx => (EmailMessageEntity.findOptions(token => ({ filterOptions: [{ token: "Entity.Target", value: ctx.lite }] }))),
+        .then(types => !types.contains(entityType) && customFindOptions[entityType] == null ? [] :
+          [new QuickLinkExplore(EmailMessageEntity, ctx => customFindOptions[entityType]?.(ctx) ?? EmailMessageEntity.findOptions(token => ({ filterOptions: [token(e => e.entity.target).filter("EqualTo", ctx.lite)] })),
             {
               key: getQueryKey(EmailMessageEntity),
               text: () => EmailMessageEntity.nicePluralName(),
