@@ -4,11 +4,19 @@ import "./ChatButton.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faComments } from "@fortawesome/free-solid-svg-icons";
 import { ErrorBoundary } from "@framework/Components";
+import { ajaxGet } from "@framework/Services";
+import { useAPI } from "@framework/Hooks";
 
 const ChatbotModal = React.lazy(() => import("./ChatbotModal"));
 
-export default function ChatbotButton(): React.ReactElement {
+export default function ChatbotButton(): React.ReactElement | null {
   const [showModal, setShowModal] = React.useState(false);
+
+  // Without a default ChatbotLanguageModel every question fails, so there is nothing to open.
+  const hasDefaultModel = useAPI(() => ajaxGet<boolean>({ url: "/api/chatbot/hasDefaultLanguageModel" }), []);
+
+  if (!hasDefaultModel)
+    return null;
 
   return (
     <>

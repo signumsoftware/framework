@@ -25,6 +25,10 @@ public class ChatbotController : Controller
         return SkillCodeLogic.GetDefaultSkillCodeInfo(AgentLogic.RegisteredAgents[agent]());
     }
 
+    [HttpGet("api/chatbot/hasDefaultLanguageModel")]
+    public bool HasDefaultLanguageModel() =>
+        LanguageModelLogic.DefaultLanguageModel.Value != null;
+
     [HttpPost("api/chatbot/feedback/{messageId}")]
     public void SetFeedback(int messageId, [FromBody] SetFeedbackRequest request)
     {
