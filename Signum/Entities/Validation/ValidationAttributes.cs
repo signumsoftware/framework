@@ -439,7 +439,7 @@ public class URLValidatorAttribute : RegexValidatorAttribute
 
 public class AzureStorageCollectionNameValidationAttribute : RegexValidatorAttribute
 {
-    static Regex CollectionNameRegex = new Regex(@"^[a-z\-]+$");
+    static Regex CollectionNameRegex = new Regex(@"^(?=.{3,63}$)[a-z0-9]+(-[a-z0-9]+)*$");
 
     public AzureStorageCollectionNameValidationAttribute() : base(CollectionNameRegex)
     {
