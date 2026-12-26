@@ -1,3 +1,5 @@
+using Signum.Authorization;
+using Signum.Authorization.Rules;
 using System.Net.Mail;
 using Signum.Utilities.Reflection;
 using Signum.Mailing.Templates;
@@ -211,11 +213,19 @@ public static class EmailLogic
             email.SendMailAsync();
     }
 
+    /// <summary>
+    /// Sending a mail is a side effect of what the user does, not something done to EmailMessageEntity: the user does not
+    /// need access to the type, so it can be None and the messages (reset links, verification codes) are not readable.
+    /// Only the permission of EmailMessageEntity is overridden, like AlertLogic does for AlertEntity.
+    /// </summary>
+    public static IDisposable AllowSaveEmailMessages() =>
+        TypeAuthLogic.OverrideTypeAllowed<EmailMessageEntity>(tac => WithConditions<TypeAllowed>.Simple(TypeAllowed.Write));
+
     public static void SendMailAsync(this EmailMessageEntity email)
     {
         using (var tr = new Transaction())
         {
-            using (ExecutionMode.Global()) //The user does not need access to EmailMessageEntity to cause a mail
+            using (AllowSaveEmailMessages())
             using (OperationLogic.AllowSave<EmailMessageEntity>())
             {
                 email.State = EmailMessageState.ReadyToSend;
@@ -263,7 +273,7 @@ public static class EmailLogic
 
             list.ForEach(a => a.State = EmailMessageState.ReadyToSend);
 
-            using (ExecutionMode.Global()) //The user does not need access to EmailMessageEntity to cause a mail
+            using (AllowSaveEmailMessages())
             using (OperationLogic.AllowSave<EmailMessageEntity>())
             {
                 list.SaveList();
