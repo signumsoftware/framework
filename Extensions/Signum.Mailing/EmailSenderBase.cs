@@ -10,13 +10,9 @@ public abstract class EmailSenderBase
         this.senderConfig = senderConfig;
     }
 
-    /// <summary>
-    /// Sending a mail is a side effect of what the user does, not something done to EmailMessageEntity:
-    /// it does not need the user to have access to the type.
-    /// </summary>
     public virtual void Send(EmailMessageEntity email)
     {
-        using (ExecutionMode.Global())
+        using (EmailLogic.AllowSaveEmailMessages())
         using (OperationLogic.AllowSave<EmailMessageEntity>())
         {
             if (!EmailLogic.Configuration.SendEmails)
