@@ -56,19 +56,14 @@ public class WindowsADServer
 
                 var sid = ((WindowsIdentity)wp.Identity).User!.Value;
 
-                UserEntity? user = Database.Query<UserEntity>().SingleOrDefaultEx(a => a.ExternalId == sid);
-
-                if (user == null)
-                {
-                    user = Database.Query<UserEntity>().SingleOrDefault(a => a.UserName == userName) ??
-                    (config.AllowMatchUsersBySimpleUserName ? Database.Query<UserEntity>().SingleOrDefault(a => a.Email == userName || a.UserName == localName) : null);
-                }
+                // Users of this module are named with the account name, without domain
+                UserEntity? user = ada.FindExistingUser(config, sid, localName);
 
                 try
                 {
                     if (user == null)
                     {
-                        if (!config.AutoCreateUsers)
+                        if (!ada.AutoCreateUsers(config))
                         {
                             return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.NoLocalUserFound.NiceToString()) : false;
                         }
@@ -88,12 +83,16 @@ public class WindowsADServer
                         if(user.State == UserState.Deactivated)
                             return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.User0IsDeactivated.NiceToString(user)) : false;
 
-                        if (config.AutoUpdateUsers)
+                        if (ada.AutoUpdateUsers(config))
                         {
                             using (PrincipalContext pc = GetPrincipalContext(config))
                             {
                                 ada.UpdateUser(user, new DirectoryServiceAutoCreateUserContext(config, pc, localName, userName));
                             }
+                        }
+                        else
+                        {
+                            ada.LinkUser(user, sid);
                         }
                     }
                 }

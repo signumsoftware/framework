@@ -38,9 +38,6 @@ export namespace ActiveDirectoryPermission {
 export const BaseADConfigurationEmbedded: Type<BaseADConfigurationEmbedded> = new Type<BaseADConfigurationEmbedded>("BaseADConfigurationEmbedded");
 export interface BaseADConfigurationEmbedded extends Entities.EmbeddedEntity {
   Type: "BaseADConfigurationEmbedded";
-  allowMatchUsersBySimpleUserName: boolean;
-  autoCreateUsers: boolean;
-  autoUpdateUsers: boolean;
   roleMapping: Entities.MList<RoleMappingEmbedded>;
   defaultRole: Entities.Lite<Authorization.RoleEntity> | null;
 }

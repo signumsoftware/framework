@@ -39,19 +39,11 @@ public class OpenIDAuthenticationServer
                 var principal = await ValidateToken(tokenResponse.IdToken!, config);
                 var ctx = new OpenIDClaimsAutoCreateUserContext(principal, tokenResponse.AccessToken ?? "", config);
 
-                UserEntity? user = Database.Query<UserEntity>().SingleOrDefault(a => a.ExternalId == ctx.ExternalId);
+                UserEntity? user = authorizer.FindExistingUser(ctx);
 
                 if (user == null)
                 {
-                    user = Database.Query<UserEntity>().SingleOrDefault(a => a.UserName == ctx.UserName) ??
-                        (ctx.UserName.Contains("@") && config.AllowMatchUsersBySimpleUserName
-                            ? Database.Query<UserEntity>().SingleOrDefault(a => a.Email == ctx.UserName || a.UserName == ctx.UserName.Before("@"))
-                            : null);
-                }
-
-                if (user == null)
-                {
-                    if (!config.AutoCreateUsers)
+                    if (!authorizer.AutoCreateUsers(config))
                     {
                         return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.NoLocalUserFound.NiceToString()) : false;
                     }
@@ -63,8 +55,10 @@ public class OpenIDAuthenticationServer
                     if (user.State == UserState.Deactivated)
                         return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.User0IsDeactivated.NiceToString(user)) : false;
 
-                    if (config.AutoUpdateUsers)
+                    if (authorizer.AutoUpdateUsers(config))
                         authorizer.UpdateUser(user, ctx);
+                    else
+                        authorizer.LinkUser(user, ctx);
                 }
 
                 if (user.State == UserState.Deactivated)

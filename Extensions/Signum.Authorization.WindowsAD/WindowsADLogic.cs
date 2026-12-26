@@ -233,18 +233,14 @@ public static class WindowsADLogic
             using (ExecutionMode.Global())
             using (var tr = new Transaction())
             {
-                var user = Database.Query<UserEntity>().SingleOrDefaultEx(a => a.ExternalId == userPc.Sid.ToString());
-
-                if (user == null)
-                {
-                    user = Database.Query<UserEntity>().SingleOrDefault(a => a.UserName == acuCtx.UserName) ??
-                           (config.AllowMatchUsersBySimpleUserName ? Database.Query<UserEntity>().SingleOrDefault(a => a.Email == acuCtx.EmailAddress && acuCtx.EmailAddress != null) : null);
-                }
+                var user = ada.FindExistingUser(config, userPc.Sid.ToString(), acuCtx.UserName);
 
                 if (user != null)
                 {
-                    if (config.AutoUpdateUsers)
+                    if (ada.AutoUpdateUsers(config))
                         ada.UpdateUser(user, acuCtx);
+                    else
+                        ada.LinkUser(user, userPc.Sid.ToString());
 
                     return tr.Commit(user);
                 }

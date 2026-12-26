@@ -84,6 +84,8 @@ export namespace LoginAuthMessage {
   export const SignInWithAzureB2C: MessageKey = new MessageKey("LoginAuthMessage", "SignInWithAzureB2C");
   export const LoginWithAzureB2C: MessageKey = new MessageKey("LoginAuthMessage", "LoginWithAzureB2C");
   export const NoLocalUserFound: MessageKey = new MessageKey("LoginAuthMessage", "NoLocalUserFound");
+  export const TheUser0IsAlreadyLinkedToADifferentExternalAccount: MessageKey = new MessageKey("LoginAuthMessage", "TheUser0IsAlreadyLinkedToADifferentExternalAccount");
+  export const TheUser0HasALocalPasswordAndCanNotBeLinkedToAnExternalAccount: MessageKey = new MessageKey("LoginAuthMessage", "TheUser0HasALocalPasswordAndCanNotBeLinkedToAnExternalAccount");
 }
 
 export const MergeStrategy: EnumType<MergeStrategy> = new EnumType<MergeStrategy>("MergeStrategy");

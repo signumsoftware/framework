@@ -31,18 +31,11 @@ public class AzureADAuthenticationServer
                     _ => throw new UnexpectedValueException($"Unexpected AzureADType {config.Type}")
                 };
 
-                // Without ExternalId (no oid claim) it would match every user without one
-                UserEntity? user = ctx.ExternalId == null ? null : Database.Query<UserEntity>().SingleOrDefault(a => a.ExternalId == ctx.ExternalId);
+                UserEntity? user = ada.FindExistingUser(ctx);
 
                 if (user == null)
                 {
-                    user = Database.Query<UserEntity>().SingleOrDefault(a => a.UserName == ctx.UserName) ??
-                    (ctx.UserName.Contains("@") && config.AllowMatchUsersBySimpleUserName ? Database.Query<UserEntity>().SingleOrDefault(a => a.Email == ctx.UserName || a.UserName == ctx.UserName.Before("@")) : null);
-                }
-
-                if (user == null)
-                {
-                    if (!config.AutoCreateUsers)
+                    if (!ada.AutoCreateUsers(config))
                     {
                         return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.NoLocalUserFound.NiceToString()) : false;
                     }
@@ -54,8 +47,10 @@ public class AzureADAuthenticationServer
                     if (user.State == UserState.Deactivated)
                         return throwErrors ? throw new InvalidOperationException(LoginAuthMessage.User0IsDeactivated.NiceToString(user)) : false;
 
-                    if (config.AutoUpdateUsers)
+                    if (ada.AutoUpdateUsers(config))
                         ada.UpdateUser(user, ctx);
+                    else
+                        ada.LinkUser(user, ctx);
                 }
 
                 if (user.State == UserState.Deactivated)

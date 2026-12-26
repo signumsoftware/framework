@@ -51,34 +51,18 @@ export default function AzureADConfiguration(p: { ctx: TypeContext<AzureADConfig
       <SecretLine ctx={ctx.subCtx(n => n.clientSecret)} scope="AzureAD" helpText="Required for Microsoft Graph, not for Azure Log-in" />
 
       <div className="row my-2">
-        <div className="col-sm-6">
-          <CheckboxLine ctx={ctx.subCtx(n => n.allowMatchUsersBySimpleUserName)} inlineCheckbox formGroupHtmlAttributes={{ style: { display: "block" } }} />
-        </div>
-        <div className="col-sm-6">
+        <div className="col-sm-10 offset-sm-2">
           <CheckboxLine ctx={ctx.subCtx(n => n.useDelegatedPermission)} inlineCheckbox helpText="Request current user groups from Azure using the accessToken" />
         </div>
       </div>
 
-      <div className="row my-2">
-        <div className="col-sm-6">
-          <CheckboxLine ctx={ctx.subCtx(n => n.autoUpdateUsers)} inlineCheckbox formGroupHtmlAttributes={{ style: { display: "block" } }} onChange={forceUpdate} />
+      <div className="row">
+        <div className="col-sm-10 offset-sm-2">
+          <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} avoidFieldSet="h3" />
         </div>
-        <div className="col-sm-6">
-          <CheckboxLine ctx={ctx.subCtx(n => n.autoCreateUsers)} inlineCheckbox formGroupHtmlAttributes={{ style: { display: "block" } }} onChange={forceUpdate} />
-        </div>
-
       </div>
 
-      {(ctx.value.autoCreateUsers || ctx.value.autoUpdateUsers) && <div>
-        <div className="row">
-          <div className="col-sm-10 offset-sm-2">
-            <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} avoidFieldSet="h3" />
-          </div>
-        </div>
-
-        <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
-      </div>
-      }
+      <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
     </div>
   );
 }

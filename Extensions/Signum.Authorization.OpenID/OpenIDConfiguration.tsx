@@ -39,31 +39,12 @@ export default function OpenIDConfiguration(p: { ctx: TypeContext<OpenIDConfigur
         helpText="Claim path for parsing the roles (e.g. roles, groups, realm_access.roles)"
         valueHtmlAttributes={{ list: datalistId }} />
 
-      <div className="row my-2">
-        <div className="col-sm-6">
-          <CheckboxLine ctx={ctx.subCtx(n => n.allowMatchUsersBySimpleUserName)} inlineCheckbox="block" />
+      <div className="row">
+        <div className="col-sm-10 offset-sm-2">
+          <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} avoidFieldSet="h3" />
         </div>
       </div>
-
-      <div className="row my-2">
-        <div className="col-sm-6">
-          <CheckboxLine ctx={ctx.subCtx(n => n.autoUpdateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
-        </div>
-        <div className="col-sm-6">
-          <CheckboxLine ctx={ctx.subCtx(n => n.autoCreateUsers)} inlineCheckbox="block" onChange={forceUpdate} />
-        </div>
-      </div>
-
-      {(ctx.value.autoCreateUsers || ctx.value.autoUpdateUsers) && (
-        <div>
-          <div className="row">
-            <div className="col-sm-10 offset-sm-2">
-              <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} avoidFieldSet="h3" />
-            </div>
-          </div>
-          <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
-        </div>
-      )}
+      <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
     </div>
   );
 }

@@ -15,18 +15,6 @@ export default function WindowsADConfiguration(p: { ctx: TypeContext<WindowsADCo
       <AutoLine ctx={ctx.subCtx(ad => ad.directoryRegistry_Username)} helpText="Required for DirectoryServices if the IIS user is not in AD" />
       <AutoLine ctx={ctx.subCtx(ad => ad.directoryRegistry_Password)} />
 
-      <div className="row">
-        <div className="col-sm-4">
-          <CheckboxLine ctx={ctx.subCtx(n => n.allowMatchUsersBySimpleUserName)} inlineCheckbox formGroupHtmlAttributes={{ style: { display: "block" } }} />
-        </div>
-        <div className="col-sm-4">
-          <CheckboxLine ctx={ctx.subCtx(n => n.autoUpdateUsers)} inlineCheckbox formGroupHtmlAttributes={{ style: { display: "block" } }} onChange={forceUpdate} />
-        </div>
-        <div className="col-sm-4">
-          <CheckboxLine ctx={ctx.subCtx(n => n.autoCreateUsers)} inlineCheckbox formGroupHtmlAttributes={{ style: { display: "block" } }} onChange={forceUpdate} />
-        </div>
-      </div>
-
       <EntityTable ctx={ctx.subCtx(n => n.roleMapping)} />
       <EntityLine ctx={ctx.subCtx(n => n.defaultRole)} />
     </div>

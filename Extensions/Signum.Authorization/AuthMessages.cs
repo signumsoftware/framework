@@ -112,6 +112,12 @@ public enum LoginAuthMessage
     [Description("Login with Azure B2C")]
     LoginWithAzureB2C,
     NoLocalUserFound,
+
+    [Description("The user {0} is already linked to a different external account")]
+    TheUser0IsAlreadyLinkedToADifferentExternalAccount,
+
+    [Description("The user {0} has a local password and can not be linked to an external account")]
+    TheUser0HasALocalPasswordAndCanNotBeLinkedToAnExternalAccount,
 }
 
 [AllowUnauthenticated]

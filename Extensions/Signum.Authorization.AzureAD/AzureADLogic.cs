@@ -414,12 +414,7 @@ public static class AzureADLogic
         {
             using (var tr = new Transaction())
             {
-                var user = Database.Query<UserEntity>().SingleOrDefaultEx(a => a.ExternalId == acuCtx.ExternalId);
-                if (user == null)
-                {
-                    user = Database.Query<UserEntity>().SingleOrDefault(a => a.UserName.ToLower() == acuCtx.UserName.ToLower()) ??
-                           (acuCtx.UserName.Contains("@") && config!.AllowMatchUsersBySimpleUserName ? Database.Query<UserEntity>().SingleOrDefault(a => a.Email == acuCtx.UserName || a.UserName.ToLower() == acuCtx.UserName.Before("@").ToLower()) : null);
-                }
+                var user = adAuthorizer.FindExistingUser(acuCtx);
 
                 if (user != null)
                 {
