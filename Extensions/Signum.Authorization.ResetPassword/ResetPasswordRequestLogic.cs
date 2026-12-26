@@ -29,27 +29,20 @@ public static class ResetPasswordRequestLogic
     public static Func<UserEntity, bool> CanHaveLocalPassword = u => u.ExternalId == null || UserEntity.AllowPasswordForUserWithExternalId;
 
     /// <summary>
-    /// Lets users with a local password recover it by e-mail. Do not start it by default.
-    /// </summary>
-    /// <param name="confirmation">
-    /// Pass <c>true</c> only after checking all of the following. The parameter has no default on purpose.
+    /// Lets users with a local password recover it by e-mail. Only start it if the application has such users;
+    /// if everybody signs in through Azure AD / External ID, remove the module (this call, the project reference and the tsconfig reference).
     /// <list type="bullet">
-    /// <item>The application has users with a local password who need to recover it. If everybody signs in through
-    /// Azure AD / External ID, remove the module instead: this call, the project reference and the tsconfig reference.</item>
     /// <item>It exposes three anonymous endpoints: <c>api/auth/forgotPasswordEmail</c>, <c>api/auth/resetPassword</c> and
     /// <c>api/auth/requestNewLink</c>. They work even if the client pages are not registered.</item>
-    /// <item>The client registers the pages with <c>ResetPasswordClient.startPublic({ routes })</c>, otherwise the mailed link leads nowhere.</item>
-    /// <item>No role other than administrators can read <c>EmailMessageEntity</c> or <see cref="ResetPasswordRequestEntity"/> from the UI:
+    /// <item>The client has to register the pages with <c>ResetPasswordClient.startPublic({ routes })</c>, otherwise the mailed link leads nowhere.</item>
+    /// <item>No role other than administrators should read <c>EmailMessageEntity</c> or <see cref="ResetPasswordRequestEntity"/> from the UI:
     /// both contain the reset code, and whoever reads it can take over the account.</item>
-    /// <item><c>LoginAttemptLogic</c> is started, so requests are recorded and delayed.</item>
-    /// <item>The system user and other service accounts have no e-mail address.</item>
+    /// <item>Start <c>LoginAttemptLogic</c> as well, so requests are recorded and delayed.</item>
+    /// <item>The system user and other service accounts should have no e-mail address.</item>
     /// </list>
-    /// </param>
-    public static void Start(SchemaBuilder sb, bool confirmation)
+    /// </summary>
+    public static void Start(SchemaBuilder sb)
     {
-        if (!confirmation)
-            throw new InvalidOperationException($"{nameof(ResetPasswordRequestLogic)}.{nameof(Start)} requires {nameof(confirmation)}: true. Read the documentation of the parameter, or remove the module.");
-
         if (sb.AlreadyDefined(MethodInfo.GetCurrentMethod()))
             return;
 
