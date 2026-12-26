@@ -45,7 +45,8 @@ public static class TranslatedInstanceLogic
         TranslatedInstanceRowIds.Start(sb);
         sb.Include<TranslatedInstanceEntity>()
             //.WithDelete(TranslatedInstanceOperation.Delete)
-            .WithUniqueIndex(ti => new { ti.Culture, ti.PropertyRoute, ti.Instance, ti.RowId })
+            .WithUniqueIndex(ti => new { ti.Culture, ti.PropertyRoute, ti.Instance, ti.RowId }) //Only when RowId is not null (MList elements)
+            .WithUniqueIndex(ti => new { ti.Culture, ti.PropertyRoute, ti.Instance }, ti => ti.RowId == null)
             .WithQuery(() => e => new
             {
                 Entity = e,
