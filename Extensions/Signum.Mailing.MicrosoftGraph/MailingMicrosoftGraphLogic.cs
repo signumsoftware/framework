@@ -1,3 +1,4 @@
+using Signum.Security;
 using Signum.Mailing;
 
 namespace Signum.Mailing.MicrosoftGraph;
@@ -8,6 +9,8 @@ public static class MailingMicrosoftGraphLogic
     {
         if (sb.AlreadyDefined(MethodInfo.GetCurrentMethod()))
             return;
+
+        SecretLogic.Start(sb);
 
         sb.Settings.AssertImplementedBy((EmailSenderConfigurationEntity o) => o.Service, typeof(MicrosoftGraphEmailServiceEntity));
 

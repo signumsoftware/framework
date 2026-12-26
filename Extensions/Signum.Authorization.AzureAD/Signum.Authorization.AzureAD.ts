@@ -4,6 +4,7 @@
 
 import { MessageKey, QueryKey, Type, EnumType, registerSymbol } from '../../Signum/React/Reflection'
 import * as Entities from '../../Signum/React/Signum.Entities'
+import * as Security from '../../Signum/React/Signum.Security'
 import * as Operations from '../../Signum/React/Signum.Operations'
 import * as BaseAD from '../Signum.Authorization/Signum.Authorization.BaseAD'
 import * as Authorization from '../Signum.Authorization/Signum.Authorization'
@@ -27,7 +28,7 @@ export interface AzureADConfigurationEmbedded extends BaseAD.BaseADConfiguration
   signUp_UserFlow: string | null;
   editProfile_UserFlow: string | null;
   resetPassword_UserFlow: string | null;
-  clientSecret: string | null;
+  clientSecret: Security.SecretEmbedded;
   useDelegatedPermission: boolean;
 }
 

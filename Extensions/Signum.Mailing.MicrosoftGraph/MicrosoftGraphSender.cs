@@ -1,3 +1,4 @@
+using Signum.Security;
 using Microsoft.Graph;
 using System.IO;
 using Microsoft.Graph.Users.Item.Messages.Item.Attachments.CreateUploadSession;
@@ -157,7 +158,7 @@ public static class MicrosoftGraphExtensions
         ClientSecretCredential result = new ClientSecretCredential(
             tenantId: microsoftGraph.Azure_DirectoryID.ToString(),
             clientId: microsoftGraph.Azure_ApplicationID.ToString(),
-            clientSecret: microsoftGraph.Azure_ClientSecret);
+            clientSecret: SecretLogic.Resolve(microsoftGraph, m => m.Azure_ClientSecret));
 
         return result;
     }

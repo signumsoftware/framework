@@ -1,3 +1,4 @@
+using Signum.Security;
 using Signum.Authorization.BaseAD;
 using System.ComponentModel;
 using System.Text.Json.Serialization;
@@ -35,8 +36,8 @@ public class AzureADConfigurationEmbedded : BaseADConfigurationEmbedded
     public string? ResetPassword_UserFlow { get; set; }
     //Only for Microsoft Graph / Sending Emails 
     //Your App Registration -> Certificates & secrets -> + New client secret
-    [StringLengthValidator(Max = 100), Description("Client Secret Value"), Format(FormatAttribute.Password)]
-    public string? ClientSecret { get; set; }
+    [SecretScope("AzureAD"), Description("Client Secret Value")]
+    public SecretEmbedded ClientSecret { get; set; } = new SecretEmbedded();
 
     public bool UseDelegatedPermission { get; set; }
 

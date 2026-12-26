@@ -1,3 +1,4 @@
+using Signum.Security;
 using Azure.Core;
 using Azure.Identity;
 using Signum.Authorization.AzureAD.Authorizer;
@@ -29,7 +30,7 @@ public static class SignumTokenCredentials
         ClientSecretCredential result = new ClientSecretCredential(
             tenantId: azureAD.DirectoryID.ToString(),
             clientId: azureAD.ApplicationID.ToString(),
-            clientSecret: azureAD.ClientSecret);
+            clientSecret: SecretLogic.Resolve(azureAD, a => a.ClientSecret));
 
         return result;
     }

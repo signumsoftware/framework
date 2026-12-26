@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { EntityLine, EntityTable, AutoLine, CheckboxLine, EntityDetail, TextBoxLine } from '@framework/Lines'
+import { EntityLine, EntityTable, AutoLine, CheckboxLine, EntityDetail, TextBoxLine, SecretLine } from '@framework/Lines'
 import { TypeContext } from '@framework/TypeContext'
 import { useForceUpdate } from '@framework/Hooks';
 import { AzureADConfigurationEmbedded } from './Signum.Authorization.AzureAD';
@@ -48,7 +48,7 @@ export default function AzureADConfiguration(p: { ctx: TypeContext<AzureADConfig
         </div>
       }
 
-      <AutoLine ctx={ctx.subCtx(n => n.clientSecret)} helpText="Required for Microsoft Graph, not for Azure Log-in" />
+      <SecretLine ctx={ctx.subCtx(n => n.clientSecret)} scope="AzureAD" helpText="Required for Microsoft Graph, not for Azure Log-in" />
 
       <div className="row my-2">
         <div className="col-sm-6">

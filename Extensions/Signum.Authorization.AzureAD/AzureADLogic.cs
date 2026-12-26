@@ -1,3 +1,4 @@
+using Signum.Security;
 using Azure.Core;
 using Microsoft.Graph;
 using Microsoft.Graph.Models;
@@ -21,6 +22,8 @@ public static class AzureADLogic
     {
         if (sb.AlreadyDefined(MethodBase.GetCurrentMethod()))
             return;
+
+        SecretLogic.Start(sb);
 
         PermissionLogic.RegisterTypes(typeof(ActiveDirectoryPermission));
 

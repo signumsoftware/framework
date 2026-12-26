@@ -9,3 +9,25 @@ import * as Entities from './Signum.Entities'
 export interface IUserEntity extends Entities.Entity {
 }
 
+export const SecretEmbedded: Type<SecretEmbedded> = new Type<SecretEmbedded>("SecretEmbedded");
+export interface SecretEmbedded extends Entities.EmbeddedEntity {
+  Type: "SecretEmbedded";
+  source: SecretSource;
+  value: string | null;
+}
+
+export namespace SecretMessage {
+  export const SecretsInPlainTextAreNotAllowed: MessageKey = new MessageKey("SecretMessage", "SecretsInPlainTextAreNotAllowed");
+  export const _0CanOnlyContainLettersDigitsUnderscoreAndHyphen: MessageKey = new MessageKey("SecretMessage", "_0CanOnlyContainLettersDigitsUnderscoreAndHyphen");
+  export const ReadFromConfigurationKey0: MessageKey = new MessageKey("SecretMessage", "ReadFromConfigurationKey0");
+  export const ReadFromVaultSecret0: MessageKey = new MessageKey("SecretMessage", "ReadFromVaultSecret0");
+  export const StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue: MessageKey = new MessageKey("SecretMessage", "StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue");
+  export const Name: MessageKey = new MessageKey("SecretMessage", "Name");
+}
+
+export const SecretSource: EnumType<SecretSource> = new EnumType<SecretSource>("SecretSource");
+export type SecretSource =
+  "UnsafePlainText" |
+  "ConfigurationKey" |
+  "VaultKey";
+

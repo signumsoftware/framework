@@ -1,3 +1,4 @@
+using Signum.Security;
 using Signum.Mailing;
 using System.ComponentModel;
 
@@ -15,8 +16,8 @@ public class MicrosoftGraphEmailServiceEntity : EmailServiceEntity
     [Description("Azure Directory (tenant) ID")]
     public Guid? Azure_DirectoryID { get; set; }
 
-    [StringLengthValidator(Max = 100), Description("Azure Client Secret Value"), Format(FormatAttribute.Password)]
-    public string? Azure_ClientSecret { get; set; }
+    [SecretScope("GraphMail"), Description("Azure Client Secret Value")]
+    public SecretEmbedded Azure_ClientSecret { get; set; } = new SecretEmbedded();
 
     protected override string? PropertyValidation(PropertyInfo pi)
     {
@@ -28,7 +29,7 @@ public class MicrosoftGraphEmailServiceEntity : EmailServiceEntity
             if (pi.Name == nameof(Azure_DirectoryID) && Azure_DirectoryID == null)
                 return ValidationMessage._0IsNotSet.NiceToString(pi.NiceName());
 
-            if (pi.Name == nameof(Azure_ClientSecret) && !Azure_ClientSecret.HasText())
+            if (pi.Name == nameof(Azure_ClientSecret) && !Azure_ClientSecret.IsSet())
                 return ValidationMessage._0IsNotSet.NiceToString(pi.NiceName());
         }
 
@@ -43,7 +44,7 @@ public class MicrosoftGraphEmailServiceEntity : EmailServiceEntity
             UseActiveDirectoryConfiguration = UseActiveDirectoryConfiguration,
             Azure_ApplicationID = Azure_ApplicationID,
             Azure_DirectoryID = Azure_DirectoryID,
-            Azure_ClientSecret = Azure_ClientSecret,
+            Azure_ClientSecret = Azure_ClientSecret.Clone(),
         };
     }
 }

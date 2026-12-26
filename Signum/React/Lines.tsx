@@ -22,6 +22,9 @@ export { EntityBaseController } from './Lines/EntityBase'
 export { FetchInState, FetchAndRemember } from './Lines/Retrieve'
 
 export { AutoLine } from './Lines/AutoLine'
+
+export { SecretLine } from './Lines/SecretLine'
+export type { SecretLineProps } from './Lines/SecretLine'
 export type { AutoLineProps } from './Lines/AutoLine'
 
 export { CheckboxLine, CheckboxLineController } from './Lines/CheckboxLine'
