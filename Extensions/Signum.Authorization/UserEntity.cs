@@ -127,6 +127,12 @@ public class IncorrectPasswordException : ApplicationException
     public IncorrectPasswordException(string message) : base(message) { }
 }
 
+public class NoLocalPasswordException : IncorrectPasswordException
+{
+    public NoLocalPasswordException() { }
+    public NoLocalPasswordException(string message) : base(message) { }
+}
+
 
 
 

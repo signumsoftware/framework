@@ -1,4 +1,5 @@
 using Signum.Authorization.AuthToken;
+using Signum.Authorization.LoginAttempt;
 using Signum.Authorization.UserTicket;
 using Microsoft.AspNetCore.Mvc;
 using Signum.API.Filters;
@@ -18,15 +19,39 @@ public class AuthController : ControllerBase
         if (string.IsNullOrEmpty(data.password))
             return ModelError("password", LoginAuthMessage.PasswordMustHaveAValue.NiceToString());
 
+        var userHostAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var userAgent = Request.Headers["User-Agent"].FirstOrDefault();
+
+        if (LoginAttemptLogic.IsStarted)
+        {
+            var retryAfter = LoginAttemptLogic.GetLoginRetryAfter(data.userName, userHostAddress);
+            if (retryAfter != null)
+            {
+                LoginAttemptLogic.RecordDelayed(LoginAttemptType.Login, data.userName, userHostAddress, userAgent);
+                return ModelError("login", LoginAttemptLogic.TooManyAttemptsMessage(retryAfter.Value));
+            }
+        }
+
         string authenticationType;
         // Attempt to login
         UserEntity user;
         try
         {
-            if (AuthLogic.Authorizer == null)
-                user = AuthLogic.Login(data.userName, data.password, out authenticationType);
-            else
-                user = AuthLogic.Authorizer.Login(data.userName, data.password, out authenticationType);
+            try
+            {
+                if (AuthLogic.Authorizer == null)
+                    user = AuthLogic.Login(data.userName, data.password, out authenticationType);
+                else
+                    user = AuthLogic.Authorizer.Login(data.userName, data.password, out authenticationType);
+            }
+            catch (Exception e) when (LoginAttemptLogic.IsStarted)
+            {
+                RecordFailedLoginAttempt(data.userName, e, userHostAddress, userAgent);
+                throw;
+            }
+
+            if (LoginAttemptLogic.IsStarted)
+                LoginAttemptLogic.Record(LoginAttemptType.Login, data.userName, user.ToLite(), LoginAttemptResult.Success, userHostAddress, userAgent);
         }
         catch (Exception e) when (e is IncorrectUsernameException || e is IncorrectPasswordException || e is UserLockedException)
         {
@@ -156,6 +181,23 @@ public class AuthController : ControllerBase
         return new LoginResponse { userEntity = user, token = AuthTokenServer.CreateToken(user), authenticationType = "changePassword" };
     }
 
+
+    static void RecordFailedLoginAttempt(string userName, Exception e, string? userHostAddress, string? userAgent)
+    {
+        try
+        {
+            var result = LoginAttemptLogic.GetLoginResult(e);
+
+            var user = result == LoginAttemptResult.UnknownUser ? null :
+                AuthLogic.Disable().Using(_ => AuthLogic.RetrieveUserByUsername(userName)?.ToLite());
+
+            LoginAttemptLogic.Record(LoginAttemptType.Login, userName, user, result, userHostAddress, userAgent);
+        }
+        catch (Exception ex)
+        {
+            ex.LogException();
+        }
+    }
 
     private BadRequestObjectResult ModelError(string field, string error)
     {

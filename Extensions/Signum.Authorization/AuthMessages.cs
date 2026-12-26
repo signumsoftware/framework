@@ -70,6 +70,8 @@ public enum LoginAuthMessage
     [Description("The user name must have a value")]
     UserNameMustHaveAValue,
     InvalidUsernameOrPassword,
+    [Description("Too many attempts. Try again in {0} seconds")]
+    TooManyAttemptsTryAgainIn0Seconds,
     InvalidUsername,
     InvalidPassword,
 
