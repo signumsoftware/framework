@@ -215,6 +215,7 @@ public static class EmailLogic
     {
         using (var tr = new Transaction())
         {
+            using (ExecutionMode.Global()) //The user does not need access to EmailMessageEntity to cause a mail
             using (OperationLogic.AllowSave<EmailMessageEntity>())
             {
                 email.State = EmailMessageState.ReadyToSend;
@@ -262,6 +263,7 @@ public static class EmailLogic
 
             list.ForEach(a => a.State = EmailMessageState.ReadyToSend);
 
+            using (ExecutionMode.Global()) //The user does not need access to EmailMessageEntity to cause a mail
             using (OperationLogic.AllowSave<EmailMessageEntity>())
             {
                 list.SaveList();
