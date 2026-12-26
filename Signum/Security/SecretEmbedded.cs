@@ -81,8 +81,8 @@ public enum SecretMessage
     [Description("{0} can only contain letters, digits, '_' and '-'")]
     _0CanOnlyContainLettersDigitsUnderscoreAndHyphen,
 
-    [Description("Read from configuration key {0}")]
-    ReadFromConfigurationKey0,
+    [Description("Read from configuration key {0} (environment variable {1})")]
+    ReadFromConfigurationKey0EnvironmentVariable1,
 
     [Description("Read from vault secret {0}")]
     ReadFromVaultSecret0,

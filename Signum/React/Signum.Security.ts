@@ -19,7 +19,7 @@ export interface SecretEmbedded extends Entities.EmbeddedEntity {
 export namespace SecretMessage {
   export const WritingSecretsInPlainTextIsNotAllowed: MessageKey = new MessageKey("SecretMessage", "WritingSecretsInPlainTextIsNotAllowed");
   export const _0CanOnlyContainLettersDigitsUnderscoreAndHyphen: MessageKey = new MessageKey("SecretMessage", "_0CanOnlyContainLettersDigitsUnderscoreAndHyphen");
-  export const ReadFromConfigurationKey0: MessageKey = new MessageKey("SecretMessage", "ReadFromConfigurationKey0");
+  export const ReadFromConfigurationKey0EnvironmentVariable1: MessageKey = new MessageKey("SecretMessage", "ReadFromConfigurationKey0EnvironmentVariable1");
   export const ReadFromVaultSecret0: MessageKey = new MessageKey("SecretMessage", "ReadFromVaultSecret0");
   export const StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue: MessageKey = new MessageKey("SecretMessage", "StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue");
   export const StoredInTheDatabase: MessageKey = new MessageKey("SecretMessage", "StoredInTheDatabase");

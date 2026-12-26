@@ -33,7 +33,7 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
 
   const reference =
     p.scope == null || secret.source == "UnsafePlainText" ? undefined :
-      secret.source == "ConfigurationKey" ? SecretMessage.ReadFromConfigurationKey0.niceToString("Secrets:" + p.scope + (secret.value ? ":" + secret.value : "")) :
+      secret.source == "ConfigurationKey" ? SecretMessage.ReadFromConfigurationKey0EnvironmentVariable1.niceToString(configurationKey(p.scope, secret.value, ":"), configurationKey(p.scope, secret.value, "__")) :
         SecretMessage.ReadFromVaultSecret0.niceToString(p.scope + (secret.value ? "-" + secret.value : ""));
 
   return (
@@ -46,6 +46,11 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
       }
     </div>
   );
+}
+
+/** ":" is the separator in IConfiguration (appsettings, user secrets); "__" replaces it in an environment variable or App Service setting. */
+function configurationKey(scope: string, name: string | null | undefined, separator: ":" | "__"): string {
+  return ["Secrets", scope, ...(name ? [name] : [])].join(separator);
 }
 
 export namespace SecretLine {
