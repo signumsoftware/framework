@@ -5,6 +5,7 @@
 import { MessageKey, QueryKey, Type, EnumType, registerSymbol } from '../../Signum/React/Reflection'
 import * as Entities from '../../Signum/React/Signum.Entities'
 import * as Security from '../../Signum/React/Signum.Security'
+import * as Basics from '../../Signum/React/Signum.Basics'
 
 
 export const ViewLogEntity: Type<ViewLogEntity> = new Type<ViewLogEntity>("ViewLog");
@@ -16,6 +17,7 @@ export interface ViewLogEntity extends Entities.Entity {
   startDate: string /*DateTime*/;
   endDate: string /*DateTime*/;
   data: Entities.BigStringEmbedded;
+  exception: Entities.Lite<Basics.ExceptionEntity> | null;
 }
 
 export namespace ViewLogMessage {

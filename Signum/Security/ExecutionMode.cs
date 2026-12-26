@@ -44,6 +44,10 @@ public static class ExecutionMode
     }
 
 
+    /// <summary>
+    /// The scope can be an <see cref="IDisposableException"/>: call it with Using / EndUsing, not with a using statement,
+    /// so it is told when retrieving the entity throws.
+    /// </summary>
     public static event Func<Lite<Entity>, string, IDisposable?>? OnApiRetrieved;
     public static IDisposable? ApiRetrievedScope(Lite<Entity> entity, string viewAction)
     {

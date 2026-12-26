@@ -25,6 +25,11 @@ public class ViewLogEntity : Entity
     [BindParent]
     public BigStringEmbedded Data { get; set; } = new BigStringEmbedded();
 
+    /// <summary>
+    /// Set when what was being viewed threw (not authorized, not found...): the entity or query was requested, not returned.
+    /// </summary>
+    public Lite<ExceptionEntity>? Exception { get; set; }
+
     [AutoExpressionField, Unit("ms")]
     public double Duration => As.Expression(() => (EndDate - StartDate).TotalMilliseconds);
 }

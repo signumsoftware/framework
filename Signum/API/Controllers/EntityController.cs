@@ -15,11 +15,11 @@ public class EntitiesController : ControllerBase
         var primaryKey = PrimaryKey.Parse(id, entityType);
         var lite = Lite.Create(entityType, primaryKey, partitionId: partitionId);
 
-        using (ExecutionMode.ApiRetrievedScope(lite, "EntitiesController.GetEntity"))
+        return ExecutionMode.ApiRetrievedScope(lite, "EntitiesController.GetEntity").Using(() =>
         {
             var entity = Database.Retrieve(entityType, primaryKey, partitionId);
             return entity;
-        }
+        });
 
     }
 
@@ -52,11 +52,11 @@ public class EntitiesController : ControllerBase
         var primaryKey = PrimaryKey.Parse(id, entityType);
         var lite = Lite.Create(entityType, primaryKey, partitionId: partitionId);
 
-        using (ExecutionMode.ApiRetrievedScope(lite, "EntitiesController.GetEntityPack"))
+        return ExecutionMode.ApiRetrievedScope(lite, "EntitiesController.GetEntityPack").Using(() =>
         {
             var entity = Database.Retrieve(lite);
             return SignumServer.GetEntityPack(entity);
-        }
+        });
     }
 
     [HttpPost("api/entityPackEntity")/*, ValidateModelFilter*/]

@@ -62,10 +62,7 @@ public class DynamicQueryContainer
             {
                 var qb = GetQuery(queryName);
 
-                using (Disposable.Combine(QueryExecuted, f => f(executeType, queryName, request)))
-                {
-                    return executor(qb);
-                }
+                return Disposable.Combine(QueryExecuted, f => f(executeType, queryName, request)).Using(() => executor(qb));
             }
             catch (Exception e)
             {
@@ -84,9 +81,21 @@ public class DynamicQueryContainer
             {
                 var qb = GetQuery(queryName);
 
-                using (Disposable.Combine(QueryExecuted, f => f(executeType, queryName, request)))
+                var scope = Disposable.Combine(QueryExecuted, f => f(executeType, queryName, request));
+                try
                 {
                     return await executor(qb);
+                }
+                catch (Exception e)
+                {
+                    if (scope is IDisposableException de)
+                        de.OnException(e);
+
+                    throw;
+                }
+                finally
+                {
+                    scope?.Dispose();
                 }
             }
             catch (Exception e)
