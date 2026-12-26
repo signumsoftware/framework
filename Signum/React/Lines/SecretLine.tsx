@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { TypeContext } from '../TypeContext'
 import { useForceUpdate } from '../Hooks'
-import { SecretEmbedded, SecretMessage } from '../Signum.Security'
+import { SecretEmbedded, SecretMessage, SecretSource } from '../Signum.Security'
 import { EnumLine } from './EnumLine'
 import { TextBoxLine, PasswordLine } from './TextBoxLine'
 
@@ -19,6 +19,9 @@ export interface SecretLineProps {
  */
 export function SecretLine(p: SecretLineProps): React.ReactElement {
   const ctx = p.ctx;
+  const sources: SecretSource[] = SecretLine.allowWritingUnsafePlainText || ctx.value.source == "UnsafePlainText" ?
+    ["ConfigurationKey", "VaultKey", "UnsafePlainText"] :
+    ["ConfigurationKey", "VaultKey"];
   const forceUpdate = useForceUpdate();
   const secret = ctx.value;
 
@@ -35,11 +38,17 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
 
   return (
     <div>
-      <EnumLine ctx={ctx.subCtx(s => s.source)} label={p.label ?? ctx.niceName()} helpText={p.helpText} onChange={handleSourceChange} />
+      <EnumLine ctx={ctx.subCtx(s => s.source)} label={p.label ?? ctx.niceName()} helpText={p.helpText} optionItems={sources} onChange={handleSourceChange} />
       {secret.source == "UnsafePlainText" ?
-        <PasswordLine ctx={ctx.subCtx(s => s.value)} label={ctx.niceName()} helpText={SecretMessage.StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue.niceToString()} /> :
+        <PasswordLine ctx={ctx.subCtx(s => s.value)} label={ctx.niceName()} readOnly={!SecretLine.allowWritingUnsafePlainText}
+          helpText={SecretLine.allowWritingUnsafePlainText ? SecretMessage.StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue.niceToString() : SecretMessage.StoredInTheDatabase.niceToString()} /> :
         <TextBoxLine ctx={ctx.subCtx(s => s.value)} label={SecretMessage.Name.niceToString()} helpText={reference} onChange={forceUpdate} />
       }
     </div>
   );
+}
+
+export namespace SecretLine {
+  /** Has to match SecretLogic.AllowWritingUnsafePlainText in the server, that is who enforces it. Only for development. */
+  export let allowWritingUnsafePlainText = false;
 }

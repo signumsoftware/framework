@@ -22,18 +22,10 @@ public class SecretEmbedded : EmbeddedEntity
 
     protected internal override string? PropertyValidation(PropertyInfo pi)
     {
-        if (pi.Name == nameof(Value) && Value.HasText())
+        if (pi.Name == nameof(Value) && Value.HasText() && Source != SecretSource.UnsafePlainText)
         {
-            if (Source == SecretSource.UnsafePlainText)
-            {
-                if (!SecretLogic.AllowUnsafePlainText)
-                    return SecretMessage.SecretsInPlainTextAreNotAllowed.NiceToString();
-            }
-            else
-            {
-                if (!SecretLogic.IsValidName(Value))
-                    return SecretMessage._0CanOnlyContainLettersDigitsUnderscoreAndHyphen.NiceToString(pi.NiceName());
-            }
+            if (!SecretLogic.IsValidName(Value))
+                return SecretMessage._0CanOnlyContainLettersDigitsUnderscoreAndHyphen.NiceToString(pi.NiceName());
         }
 
         return base.PropertyValidation(pi);
@@ -83,8 +75,8 @@ public sealed class SecretScopeAttribute : Attribute
 
 public enum SecretMessage
 {
-    [Description("Secrets in plain text are not allowed. Use configuration or a vault")]
-    SecretsInPlainTextAreNotAllowed,
+    [Description("Writing secrets in plain text is not allowed. Use configuration or a vault")]
+    WritingSecretsInPlainTextIsNotAllowed,
 
     [Description("{0} can only contain letters, digits, '_' and '-'")]
     _0CanOnlyContainLettersDigitsUnderscoreAndHyphen,
@@ -97,6 +89,9 @@ public enum SecretMessage
 
     [Description("Stored in the database. Leave empty to keep the current value")]
     StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue,
+
+    [Description("Stored in the database. Choose configuration or a vault to replace it")]
+    StoredInTheDatabase,
 
     Name,
 }

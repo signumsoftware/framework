@@ -20,8 +20,12 @@ public static class SecretLogic
     /// </summary>
     public static Func<string, string?>? VaultResolver;
 
-    /// <summary>Set to false to make <see cref="SecretSource.UnsafePlainText"/> secrets a validation error.</summary>
-    public static bool AllowUnsafePlainText = true;
+    /// <summary>
+    /// Whether the API accepts a new <see cref="SecretSource.UnsafePlainText"/> secret: typing a value, or switching a property to plain text.
+    /// False by default; meant to be set in a development environment only.
+    /// Existing plain text secrets are resolved and can be saved unchanged either way, and C# code can always assign them.
+    /// </summary>
+    public static bool AllowWritingUnsafePlainText = false;
 
     static readonly Regex NameRegex = new Regex(@"^[A-Za-z0-9_\-]+$");
 

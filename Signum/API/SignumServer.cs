@@ -148,12 +148,34 @@ public static class SignumServer
 
     /// <summary>
     /// A secret in plain text is write-only for the API: it is never sent to the client, and receiving it empty keeps the stored value.
+    /// Writing a new one (a value, or switching the source to plain text) needs SecretLogic.AllowWritingUnsafePlainText.
     /// The name of a configuration or vault reference is not secret and travels normally.
     /// </summary>
     static void ConfigureSecretEmbedded()
     {
         var piValue = ReflectionTools.GetPropertyInfo((SecretEmbedded s) => s.Value);
-        var pc = WebEntityJsonConverterFactory.GetPropertyConverters(typeof(SecretEmbedded)).GetOrThrow("value");
+        var piSource = ReflectionTools.GetPropertyInfo((SecretEmbedded s) => s.Source);
+        var pcs = WebEntityJsonConverterFactory.GetPropertyConverters(typeof(SecretEmbedded));
+        var pc = pcs.GetOrThrow("value");
+
+        pcs.GetOrThrow("source").CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
+        {
+            var sm = EntityJsonContext.CurrentSerializationPath!.CurrentSerializationMetadata();
+
+            WebEntityJsonConverterFactory.AssertCanWrite(ctx.ParentPropertyRoute.Add(piSource), ctx.Entity, sm);
+
+            var source = JsonSerializer.Deserialize<SecretSource>(ref reader, ctx.JsonSerializerOptions);
+
+            var secret = (SecretEmbedded)ctx.Entity;
+
+            if (source == secret.Source)
+                return;
+
+            if (source == SecretSource.UnsafePlainText && !SecretLogic.AllowWritingUnsafePlainText)
+                throw new ApplicationException(SecretMessage.WritingSecretsInPlainTextIsNotAllowed.NiceToString());
+
+            secret.Source = source;
+        };
 
         pc.CustomWriteJsonProperty = (writer, ctx) =>
         {
@@ -175,8 +197,14 @@ public static class SignumServer
 
             var secret = (SecretEmbedded)ctx.Entity;
 
-            if (secret.Source == SecretSource.UnsafePlainText && string.IsNullOrEmpty(value))
-                return;
+            if (secret.Source == SecretSource.UnsafePlainText)
+            {
+                if (string.IsNullOrEmpty(value))
+                    return;
+
+                if (!SecretLogic.AllowWritingUnsafePlainText)
+                    throw new ApplicationException(SecretMessage.WritingSecretsInPlainTextIsNotAllowed.NiceToString());
+            }
 
             secret.Value = value.DefaultToNull();
         };
