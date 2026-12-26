@@ -4,19 +4,20 @@ namespace Signum.Authorization.LoginAttempt;
 
 public class LoginDelayRule
 {
-    /// <summary>Attempts allowed inside the window before any delay is applied.</summary>
+    /// <summary>Attempts allowed inside the window without delay. The next one has to wait.</summary>
     public int FreeAttempts;
-    /// <summary>Delay after the first attempt over <see cref="FreeAttempts"/>. Doubles with every further attempt.</summary>
+    /// <summary>Delay once <see cref="FreeAttempts"/> are used up. Doubles with every further attempt.</summary>
     public TimeSpan BaseDelay;
     public TimeSpan MaxDelay;
 
+    /// <param name="attempts">Attempts already made inside the window.</param>
     public TimeSpan GetDelay(int attempts)
     {
         var extra = attempts - FreeAttempts;
-        if (extra <= 0)
+        if (extra < 0)
             return TimeSpan.Zero;
 
-        var seconds = BaseDelay.TotalSeconds * Math.Pow(2, Math.Min(extra - 1, 30));
+        var seconds = BaseDelay.TotalSeconds * Math.Pow(2, Math.Min(extra, 30));
 
         return TimeSpan.FromSeconds(Math.Min(seconds, MaxDelay.TotalSeconds));
     }
@@ -33,16 +34,16 @@ public static class LoginAttemptLogic
     public static LoginDelayRule? UserAndAddressDelay = new LoginDelayRule
     {
         FreeAttempts = 3,
-        BaseDelay = TimeSpan.FromSeconds(2),
-        MaxDelay = TimeSpan.FromMinutes(5),
+        BaseDelay = TimeSpan.FromSeconds(30),
+        MaxDelay = TimeSpan.FromMinutes(15),
     };
 
     /// <summary>Failures of any type from the same address, whatever the user name. Null to disable.</summary>
     public static LoginDelayRule? AddressDelay = new LoginDelayRule
     {
-        FreeAttempts = 20,
-        BaseDelay = TimeSpan.FromSeconds(2),
-        MaxDelay = TimeSpan.FromMinutes(5),
+        FreeAttempts = 10,
+        BaseDelay = TimeSpan.FromSeconds(30),
+        MaxDelay = TimeSpan.FromMinutes(15),
     };
 
     /// <summary>At most one <see cref="LoginAttemptResult.Delayed"/> attempt is recorded per address and type in this period.</summary>
@@ -172,7 +173,7 @@ public static class LoginAttemptLogic
             var recent = attempts.Where(a => a.Date > from);
 
             var count = recent.Count();
-            if (count <= rule.FreeAttempts)
+            if (count < rule.FreeAttempts)
                 return null;
 
             var until = recent.Max(a => a.Date) + rule.GetDelay(count);
