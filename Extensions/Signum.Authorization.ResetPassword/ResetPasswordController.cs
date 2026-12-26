@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Signum.API.Filters;
 using Signum.Authorization.AuthToken;
+using Signum.Authorization.LoginAttempt;
 
 namespace Signum.Authorization.ResetPassword;
 
@@ -16,7 +17,7 @@ public class ResetPasswordController : ControllerBase
             if (string.IsNullOrEmpty(request.eMail))
                 throw new ApplicationException(LoginAuthMessage.EnterYourUserEmail.NiceToString());
 
-            ResetPasswordRequestLogic.SendResetPasswordRequestEmail(request.eMail);
+            ResetPasswordRequestLogic.SendResetPasswordRequestEmail(request.eMail, UserHostAddress, UserAgent);
 
             return new ForgotPasswordResponse()
             {
@@ -49,10 +50,33 @@ public class ResetPasswordController : ControllerBase
         if (string.IsNullOrEmpty(request.newPassword))
             return ModelError("newPassword", LoginAuthMessage.PasswordMustHaveAValue.NiceToString());
 
-        var rpr = ResetPasswordRequestLogic.ResetPasswordRequestExecute(request.code, request.newPassword, out var passwordError);
+        if (LoginAttemptLogic.IsStarted)
+        {
+            var retryAfter = LoginAttemptLogic.GetAddressFailuresRetryAfter(UserHostAddress);
+            if (retryAfter != null)
+            {
+                LoginAttemptLogic.RecordDelayed(LoginAttemptType.ResetPasswordExecute, null, UserHostAddress, UserAgent);
+                return ModelError("newPassword", LoginAttemptLogic.TooManyAttemptsMessage(retryAfter.Value));
+            }
+        }
+
+        ResetPasswordRequestEntity? rpr;
+        string? passwordError;
+        try
+        {
+            rpr = ResetPasswordRequestLogic.ResetPasswordRequestExecute(request.code, request.newPassword, out passwordError);
+        }
+        catch (Exception e) when (LoginAttemptLogic.IsStarted)
+        {
+            RecordExecute(null, e is ResetPasswordException ? LoginAttemptResult.InvalidCode : LoginAttemptResult.Error);
+            throw;
+        }
 
         if (rpr == null)
             return ModelError("newPassword", passwordError!);
+
+        if (LoginAttemptLogic.IsStarted)
+            RecordExecute(rpr.User, LoginAttemptResult.Success);
 
         return new LoginResponse { userEntity = rpr.User, token = AuthTokenServer.CreateToken(rpr.User), authenticationType = "resetPassword" };
     }
@@ -63,7 +87,22 @@ public class ResetPasswordController : ControllerBase
         if (string.IsNullOrWhiteSpace(code))
             throw new ApplicationException(ResetPasswordMessage.TheCodeOfYourLinkIsIncorrect.NiceToString());
 
-        ResetPasswordRequestLogic.RequestNewLink(code);
+        ResetPasswordRequestLogic.RequestNewLink(code, UserHostAddress, UserAgent);
+    }
+
+    string? UserHostAddress => HttpContext.Connection.RemoteIpAddress?.ToString();
+    string? UserAgent => Request.Headers["User-Agent"].FirstOrDefault();
+
+    void RecordExecute(UserEntity? user, LoginAttemptResult result)
+    {
+        try
+        {
+            LoginAttemptLogic.Record(LoginAttemptType.ResetPasswordExecute, user?.UserName, user?.ToLite(), result, UserHostAddress, UserAgent);
+        }
+        catch (Exception ex)
+        {
+            ex.LogException();
+        }
     }
 
     private BadRequestObjectResult ModelError(string field, string error)

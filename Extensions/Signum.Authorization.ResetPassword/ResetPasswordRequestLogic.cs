@@ -1,4 +1,5 @@
-using Azure.Core;
+using Signum.Authorization.LoginAttempt;
+using System.Security.Cryptography;
 using Signum.Mailing;
 using Signum.Mailing.Templates;
 
@@ -6,6 +7,27 @@ namespace Signum.Authorization.ResetPassword;
 
 public static class ResetPasswordRequestLogic
 {
+    /// <summary>Reset password requests from the same address, whatever the e-mail. Requires LoginAttemptLogic. Null to disable.</summary>
+    public static LoginDelayRule? AddressDelay = new LoginDelayRule
+    {
+        FreeAttempts = 5,
+        BaseDelay = TimeSpan.FromSeconds(30),
+        MaxDelay = TimeSpan.FromMinutes(15),
+    };
+
+    /// <summary>E-mails sent for the same e-mail address, whatever the caller. Further requests are ignored silently. Requires LoginAttemptLogic. Null to disable.</summary>
+    public static LoginDelayRule? EmailDelay = new LoginDelayRule
+    {
+        FreeAttempts = 2,
+        BaseDelay = TimeSpan.FromMinutes(1),
+        MaxDelay = TimeSpan.FromMinutes(30),
+    };
+
+    const string CodeChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+    /// <summary>A user connected to an external provider can not set a local password, so no reset code is sent.</summary>
+    public static Func<UserEntity, bool> CanHaveLocalPassword = u => u.ExternalId == null || UserEntity.AllowPasswordForUserWithExternalId;
+
     public static void Start(SchemaBuilder sb)
     {
         if (sb.AlreadyDefined(MethodInfo.GetCurrentMethod()))
@@ -123,7 +145,37 @@ public static class ResetPasswordRequestLogic
         }
     }
 
-    public static void RequestNewLink(string code)
+    static TimeSpan? GetAddressRetryAfter(string? userHostAddress)
+    {
+        var failures = LoginAttemptLogic.GetAddressFailuresRetryAfter(userHostAddress);
+
+        if (AddressDelay == null || !LoginAttemptLogic.IsClientAddress(userHostAddress))
+            return failures;
+
+        var requests = LoginAttemptLogic.GetRetryAfter(Database.Query<LoginAttemptEntity>()
+            .Where(a => a.Type == LoginAttemptType.ResetPasswordRequest && a.UserHostAddress == userHostAddress && a.Result != LoginAttemptResult.Delayed), AddressDelay);
+
+        return LoginAttemptLogic.Longest(failures, requests);
+    }
+
+    static TimeSpan? GetEmailRetryAfter(string email)
+    {
+        if (EmailDelay == null)
+            return null;
+
+        var normalized = LoginAttemptLogic.NormalizeUserName(email);
+
+        return LoginAttemptLogic.GetRetryAfter(Database.Query<LoginAttemptEntity>()
+            .Where(a => a.Type == LoginAttemptType.ResetPasswordRequest && a.UserName == normalized && a.Result == LoginAttemptResult.Success), EmailDelay);
+    }
+
+    static void Record(string email, UserEntity? user, LoginAttemptResult result, string? userHostAddress, string? userAgent)
+    {
+        if (LoginAttemptLogic.IsStarted)
+            LoginAttemptLogic.Record(LoginAttemptType.ResetPasswordRequest, email, user?.ToLite(), result, userHostAddress, userAgent);
+    }
+
+    public static void RequestNewLink(string code, string? userHostAddress = null, string? userAgent = null)
     {
         using (AuthLogic.Disable())
         {
@@ -134,14 +186,24 @@ public static class ResetPasswordRequestLogic
             if (rpr == null)
                 throw new ResetPasswordException(ResetPasswordMessage.TheCodeOfYourLinkIsIncorrect.NiceToString());
 
-            SendResetPasswordRequestEmail(rpr.User.Email!);
+            SendResetPasswordRequestEmail(rpr.User.Email!, userHostAddress, userAgent);
         }
     }
 
-    public static void SendResetPasswordRequestEmail(string email)
+    public static void SendResetPasswordRequestEmail(string email, string? userHostAddress = null, string? userAgent = null)
     {
         try
         {
+            if (LoginAttemptLogic.IsStarted)
+            {
+                var retryAfter = GetAddressRetryAfter(userHostAddress);
+                if (retryAfter != null)
+                {
+                    LoginAttemptLogic.RecordDelayed(LoginAttemptType.ResetPasswordRequest, email, userHostAddress, userAgent);
+                    throw new ApplicationException(LoginAttemptLogic.TooManyAttemptsMessage(retryAfter.Value));
+                }
+            }
+
             List<UserEntity> users;
             try
             {
@@ -153,13 +215,29 @@ public static class ResetPasswordRequestLogic
                         .ToList();
 
                     if (users.IsEmpty())
+                    {
+                        Record(email, null, LoginAttemptResult.UnknownUser, userHostAddress, userAgent);
                         throw new ApplicationException(ResetPasswordMessage.EmailNotFound.NiceToString());
+                    }
                 }
             }
             catch (Exception ex)
             {
                 ex.LogException();
                 throw;
+            }
+
+            foreach (var user in users.Where(u => !CanHaveLocalPassword(u)))
+                Record(email, user, LoginAttemptResult.NoLocalPassword, userHostAddress, userAgent);
+
+            users = users.Where(u => CanHaveLocalPassword(u)).ToList();
+            if (users.IsEmpty())
+                return;
+
+            if (LoginAttemptLogic.IsStarted && GetEmailRetryAfter(email) != null)
+            {
+                LoginAttemptLogic.RecordDelayed(LoginAttemptType.ResetPasswordRequest, email, userHostAddress, userAgent);
+                return;
             }
 
             try
@@ -172,11 +250,14 @@ public static class ResetPasswordRequestLogic
 
                     using (AuthLogic.Disable())
                         new ResetPasswordRequestEmail(request, url).SendMail();
+
+                    Record(email, user, LoginAttemptResult.Success, userHostAddress, userAgent);
                 }
             }
             catch (Exception ex)
             {
                 ex.LogException();
+                Record(email, null, LoginAttemptResult.Error, userHostAddress, userAgent);
                 throw new ApplicationException(LoginAuthMessage.AnErrorOccurredRequestNotProcessed.NiceToString());
             }
         }
@@ -197,7 +278,7 @@ public static class ResetPasswordRequestLogic
 
             var rpr = new ResetPasswordRequestEntity
             {
-                Code = Random.Shared.NextString(32),
+                Code = RandomNumberGenerator.GetString(CodeChars, 32),
                 User = user,
                 RequestDate = Clock.Now,
             }.Save();

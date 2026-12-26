@@ -484,8 +484,10 @@ public static class AuthLogic
             if (user == null)
                 throw new IncorrectUsernameException(LoginAuthMessage.Username0IsNotValid.NiceToString().FormatWith(username));
 
+            if (user.PasswordHash == null)
+                throw new NoLocalPasswordException(LoginAuthMessage.IncorrectPassword.NiceToString());
 
-            if (user.PasswordHash == null || (!alternativePasswordHashes.PreAnd(passwordHash).Any(passwordHash => passwordHash.SequenceEqual(user.PasswordHash))))
+            if (!alternativePasswordHashes.PreAnd(passwordHash).Any(passwordHash => passwordHash.SequenceEqual(user.PasswordHash)))
             {
                 using (UserHolder.UserSession(SystemUser!))
                 {

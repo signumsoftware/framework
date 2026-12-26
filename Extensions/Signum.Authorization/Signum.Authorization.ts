@@ -67,6 +67,7 @@ export namespace LoginAuthMessage {
   export const WeHaveSentYouAnEmailToResetYourPassword: MessageKey = new MessageKey("LoginAuthMessage", "WeHaveSentYouAnEmailToResetYourPassword");
   export const UserNameMustHaveAValue: MessageKey = new MessageKey("LoginAuthMessage", "UserNameMustHaveAValue");
   export const InvalidUsernameOrPassword: MessageKey = new MessageKey("LoginAuthMessage", "InvalidUsernameOrPassword");
+  export const TooManyAttemptsTryAgainIn0Seconds: MessageKey = new MessageKey("LoginAuthMessage", "TooManyAttemptsTryAgainIn0Seconds");
   export const InvalidUsername: MessageKey = new MessageKey("LoginAuthMessage", "InvalidUsername");
   export const InvalidPassword: MessageKey = new MessageKey("LoginAuthMessage", "InvalidPassword");
   export const AnErrorOccurredRequestNotProcessed: MessageKey = new MessageKey("LoginAuthMessage", "AnErrorOccurredRequestNotProcessed");
