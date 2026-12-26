@@ -41,6 +41,7 @@ public static class ViewLogLogic
                 e.StartDate,
                 e.EndDate,
                 e.Exception,
+                e.Cancelled,
             });
 
         ExceptionLogic.DeleteLogs += ExceptionLogic_DeleteLogs;
@@ -90,7 +91,7 @@ public static class ViewLogLogic
             ViewAction = type.ToString(),
         };
 
-        return new DisposableException(ex => viewLog.Exception = TryLogException(ex), () =>
+        return new DisposableException(ex => OnException(viewLog, ex), () =>
         {
             try
             {
@@ -141,7 +142,7 @@ public static class ViewLogLogic
             Data = new BigStringEmbedded(),
         };
 
-        return new DisposableException(ex => viewLog.Exception = TryLogException(ex), () =>
+        return new DisposableException(ex => OnException(viewLog, ex), () =>
         {
             viewLog.EndDate = Clock.Now;
             using (ExecutionMode.Global())
@@ -154,18 +155,21 @@ public static class ViewLogLogic
     /// a using statement to get the exception recorded in the view log. The same ExceptionEntity is completed later by
     /// whoever logs the exception again (the exception filter adds the request data).
     /// </summary>
-    static Lite<ExceptionEntity>? TryLogException(Exception ex)
+    static void OnException(ViewLogEntity viewLog, Exception ex)
     {
         if (ex is OperationCanceledException)
-            return null;
+        {
+            viewLog.Cancelled = true;
+            return;
+        }
 
         try
         {
-            return ex.LogException().ToLite();
+            viewLog.Exception = ex.LogException().ToLite();
         }
         catch
         {
-            return null; //Never hide the original exception
+            //Never hide the original exception
         }
     }
 }

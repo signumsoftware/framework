@@ -18,6 +18,7 @@ export interface ViewLogEntity extends Entities.Entity {
   endDate: string /*DateTime*/;
   data: Entities.BigStringEmbedded;
   exception: Entities.Lite<Basics.ExceptionEntity> | null;
+  cancelled: boolean;
 }
 
 export namespace ViewLogMessage {

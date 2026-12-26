@@ -30,6 +30,9 @@ public class ViewLogEntity : Entity
     /// </summary>
     public Lite<ExceptionEntity>? Exception { get; set; }
 
+    /// <summary>The request was cancelled before finishing (the user navigated away, a timeout...). Not logged as an exception.</summary>
+    public bool Cancelled { get; set; }
+
     [AutoExpressionField, Unit("ms")]
     public double Duration => As.Expression(() => (EndDate - StartDate).TotalMilliseconds);
 }
