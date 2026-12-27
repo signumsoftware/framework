@@ -26,6 +26,8 @@ public class TranslationController : ControllerBase
     [HttpGet("api/translation/state")]
     public List<TranslationFileStatus> GetState()
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         var cultures = TranslationLogic.CurrentCultureInfos(CultureInfo.GetCultureInfo("en"));
 
         var assemblies = AssembliesToLocalize().ToDictionary(a => a.FullName!);
@@ -76,6 +78,8 @@ public class TranslationController : ControllerBase
     [HttpGet("api/translation/download")]
     public PhysicalFileResult Download(string assembly, string culture)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         Assembly ass = GetAssembly(assembly);
 
         CultureInfo ci = CultureInfo.GetCultureInfo(culture);
@@ -92,6 +96,8 @@ public class TranslationController : ControllerBase
     [HttpGet("api/translation/retrieve")]
     public AssemblyResultTS Retrieve(string assembly, string culture, string filter)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         Assembly ass = GetAssembly(assembly);
 
         CultureInfo defaultCulture = CultureInfo.GetCultureInfo(ass.GetCustomAttribute<DefaultAssemblyCultureAttribute>()!.DefaultCulture);
@@ -166,6 +172,8 @@ public class TranslationController : ControllerBase
     [HttpPost("api/translation/sync")]
     public AssemblyResultTS Sync(string assembly, string culture, string? @namespace = null)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         Assembly ass = GetAssembly(assembly);
         CultureInfo targetCulture = CultureInfo.GetCultureInfo(culture);
 
@@ -195,6 +203,8 @@ public class TranslationController : ControllerBase
     [HttpGet("api/translation/syncStats")]
     public List<NamespaceSyncStats> SyncStats(string assembly, string culture)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         Assembly ass = GetAssembly(assembly);
         CultureInfo targetCulture = CultureInfo.GetCultureInfo(culture);
         CultureInfo defaultCulture = CultureInfo.GetCultureInfo(ass.GetCustomAttribute<DefaultAssemblyCultureAttribute>()!.DefaultCulture);
@@ -208,6 +218,8 @@ public class TranslationController : ControllerBase
     [HttpGet("api/translation/autoTranslate")]
     public void AutoTranslate(string assembly, string culture)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         var changes = Sync(assembly, culture);
         while (changes.types.Any())
         {
@@ -267,6 +279,8 @@ public class TranslationController : ControllerBase
     [HttpGet("api/translation/autoTranslateAll")]
     public void AutoTranslateAll(string culture)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         var states = GetState();
 
         states
@@ -371,6 +385,8 @@ public class TranslationController : ControllerBase
     [HttpPost("api/translation/save")]
     public void SaveTypes(string assembly, string? culture, [Required, FromBody] AssemblyResultTS result)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         var currentAssembly = GetAssembly(assembly);
 
         foreach (var cult in result.cultures.Keys.Where(ci => culture == null  || culture.Equals(ci)))
@@ -404,12 +420,16 @@ public class TranslationController : ControllerBase
     [HttpPost("api/translation/pluralize")]
     public string Pluralize(string culture, [Required, FromBody]string text)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         return NaturalLanguageTools.Pluralize(text, CultureInfo.GetCultureInfo(culture));
     }
 
     [HttpPost("api/translation/gender")]
     public string? Gender(string culture, [Required, FromBody]string text)
     {
+        TranslationPermission.TranslateCode.AssertAuthorized();
+
         return NaturalLanguageTools.GetGender(text, CultureInfo.GetCultureInfo(culture))?.ToString();
     }
 }

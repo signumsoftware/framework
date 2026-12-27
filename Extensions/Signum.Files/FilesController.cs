@@ -4,6 +4,7 @@ using Signum.Utilities.Reflection;
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;
+using Signum.Engine.Maps;
 
 namespace Signum.Files;
 
@@ -13,7 +14,10 @@ public class FilesController : ControllerBase
     public IActionResult DownloadFile(string fileId)
     {
         var pk = PrimaryKey.Parse(fileId, typeof(FileEntity));
-        var file = Database.Query<FileEntity>().SingleOrDefaultEx(f => f.Id == pk);
+
+        FileEntity? file;
+        using (ExecutionMode.UserInterface()) //The file is handed out as is, without the serializer
+            file = Database.Query<FileEntity>().SingleOrDefaultEx(f => f.Id == pk);
         if (file == null)
             return NotFound(); //Entity deleted or not visible for the current user
 
@@ -25,7 +29,10 @@ public class FilesController : ControllerBase
     public IActionResult DownloadFilePath(string filePathId)
     {
         var pk = PrimaryKey.Parse(filePathId, typeof(FilePathEntity));
-        var filePath = Database.Query<FilePathEntity>().SingleOrDefaultEx(f => f.Id == pk);
+
+        FilePathEntity? filePath;
+        using (ExecutionMode.UserInterface()) //The file is handed out as is, without the serializer
+            filePath = Database.Query<FilePathEntity>().SingleOrDefaultEx(f => f.Id == pk);
         if (filePath == null)
             return NotFound(); //Entity deleted or not visible for the current user
 
@@ -42,6 +49,14 @@ public class FilesController : ControllerBase
         var propertyRoute = PropertyRoute.Parse(type, route);
         var primaryKey = PrimaryKey.Parse(id, type);
 
+        //The file is handed out as is, without the serializer that hides properties not visible in the user interface,
+        //so the type and the property have to be checked here
+        Schema.Current.AssertAllowed(type, inUserInterface: true);
+
+        var routeError = propertyRoute.IsAllowed();
+        if (routeError != null)
+            throw new UnauthorizedAccessException(routeError);
+
         var makeQuery = queryBuilderCache.GetOrAdd(propertyRoute, pr =>
         {
             if (propertyRoute.Type != typeof(FilePathEmbedded))
@@ -54,7 +69,10 @@ public class FilesController : ControllerBase
                 return giGetMListQuery.GetInvoker(type, mlistRoute.Type)(propertyRoute, mlistRoute);
         });
 
-        var fpe = makeQuery(primaryKey, rowId);
+        FilePathEmbedded? fpe;
+        using (ExecutionMode.UserInterface()) //Type conditions evaluated for the user interface
+            fpe = makeQuery(primaryKey, rowId);
+
         if (fpe == null)
             return NotFound(); //Entity / MList row deleted, not visible for the current user, or file not set
 

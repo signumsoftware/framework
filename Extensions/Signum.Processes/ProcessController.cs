@@ -24,6 +24,8 @@ public class ProcessController : ControllerBase
     [HttpGet("api/processes/view")]
     public ProcessLogicState View()
     {
+        ProcessPermission.ViewProcessPanel.AssertAuthorized();
+
         ProcessLogicState state = ProcessRunner.ExecutionState();
 
         return state;

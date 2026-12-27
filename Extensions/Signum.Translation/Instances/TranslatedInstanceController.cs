@@ -13,12 +13,16 @@ public class TranslatedInstanceController : ControllerBase
     [HttpGet("api/translatedInstance")]
     public List<TranslatedTypeSummaryTS> Status(bool applyFilter = true)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         return TranslatedInstanceLogic.TranslationInstancesStatus(applyFilter).Select(a => new TranslatedTypeSummaryTS(a)).ToList();
     }
 
     [HttpGet("api/translatedInstance/view/{type}")]
     public TranslatedInstanceViewTypeTS View(string type, string? culture, string filter, bool applyFilter = true)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         Type t = TypeLogic.GetType(type);
         var c = culture == null ? null : CultureInfo.GetCultureInfo(culture);
 
@@ -91,6 +95,8 @@ public class TranslatedInstanceController : ControllerBase
     [HttpGet("api/translatedInstance/sync/{type}")]
     public TypeInstancesChangesTS Sync(string type, string culture, bool applyFilter = true)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         Type t = TypeLogic.GetType(type);
 
         var deletedTranslations = TranslatedInstanceLogic.CleanTranslations(t);
@@ -133,6 +139,8 @@ public class TranslatedInstanceController : ControllerBase
     [HttpGet("api/translatedInstance/autoTranslate/{type}")]
     public void AutoTranslate(string type, string culture)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         var changes = Sync(type, culture);
         while (changes.Instances.Any())
         {
@@ -166,6 +174,8 @@ public class TranslatedInstanceController : ControllerBase
     [HttpGet("api/translatedInstance/autoTranslateAll")]
     public void AutoTranslateAll(string culture)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         var summary = Status();
 
         summary
@@ -178,6 +188,8 @@ public class TranslatedInstanceController : ControllerBase
     [HttpPost("api/translatedInstance/save/{type}")]
     public void Save([Required, FromBody] List<TranslationRecordTS> body, string type, bool isSync, string? culture)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         Type t = TypeLogic.GetType(type);
 
         CultureInfo? c = culture == null ? null : CultureInfo.GetCultureInfo(culture);
@@ -219,6 +231,8 @@ public class TranslatedInstanceController : ControllerBase
     [HttpGet("api/translatedInstance/viewFile/{type}")]
     public FileStreamResult ViewFile(string type, string culture, bool applyFilter = true)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         Type t = TypeLogic.GetType(type);
         var c = CultureInfo.GetCultureInfo(culture);
 
@@ -230,6 +244,8 @@ public class TranslatedInstanceController : ControllerBase
     [HttpGet("api/translatedInstance/syncFile/{type}")]
     public FileStreamResult SyncFile(string type, string culture, bool applyFilter = true)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         Type t = TypeLogic.GetType(type);
         var c = CultureInfo.GetCultureInfo(culture);
 
@@ -241,6 +257,8 @@ public class TranslatedInstanceController : ControllerBase
     [HttpPost("api/translatedInstance/uploadFile")]
     public void UploadFile([Required, FromBody] FileUpload file, [FromQuery] MatchTranslatedInstances mode)
     {
+        TranslationPermission.TranslateInstances.AssertAuthorized();
+
         TranslatedInstanceLogic.ImportExcelFile(new MemoryStream(file.content), file.fileName, mode);
     }
 }

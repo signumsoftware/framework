@@ -342,7 +342,8 @@ public class Schema : IImplementationsFinder
     internal FilterQueryResult<T>? OnFilterQuery<T>(FilterQueryArgs args)
         where T : Entity
     {
-        AssertAllowed(typeof(T), inUserInterface: false);
+        //Types without type conditions have no FilterQuery handler, so the UI level has to be asserted here
+        AssertAllowed(typeof(T), inUserInterface: ExecutionMode.InUserInterface);
 
         EntityEvents<T>? ee = (EntityEvents<T>?)entityEvents.TryGetC(typeof(T));
         if (ee == null)
@@ -416,6 +417,10 @@ public class Schema : IImplementationsFinder
     public Expression<Func<T, bool>>? GetInDatabaseFilter<T>(FilterQueryArgs args)
        where T : Entity
     {
+        //Types without type conditions have no FilterQuery handler, so the UI level has to be asserted here
+        if (ExecutionMode.InUserInterface)
+            AssertAllowed(typeof(T), inUserInterface: true);
+
         EntityEvents<T>? ee = (EntityEvents<T>?)entityEvents.TryGetC(typeof(T));
         if (ee == null)
             return null;

@@ -654,7 +654,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
         return list.Cast<Entity>().ToList();
     }
 
-    static Task<IList> RetrieveAllAsyncIList<T>(CancellationToken token) where T : Entity => RetrieveAllAsync<T>(token).ContinueWith(t => (IList)t.Result);
+    static async Task<IList> RetrieveAllAsyncIList<T>(CancellationToken token) where T : Entity => await RetrieveAllAsync<T>(token); //await instead of ContinueWith + Result, to not wrap exceptions in AggregateException
     static readonly GenericInvoker<Func<CancellationToken, Task<IList>>> giRetrieveAllAsyncIList =
         new(token => RetrieveAllAsyncIList<TypeEntity>(token));
     public static async Task<List<Entity>> RetrieveAllAsync(Type type, CancellationToken token)
@@ -703,7 +703,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
 
     static readonly GenericInvoker<Func<CancellationToken, Task<IList>>> giRetrieveAllLiteAsync =
         new(token => Database.RetrieveAllLiteAsyncIList<TypeEntity>(token));
-    static Task<IList> RetrieveAllLiteAsyncIList<T>(CancellationToken token) where T : Entity => RetrieveAllLiteAsync<T>(token).ContinueWith(r => (IList)r.Result);
+    static async Task<IList> RetrieveAllLiteAsyncIList<T>(CancellationToken token) where T : Entity => await RetrieveAllLiteAsync<T>(token); //await instead of ContinueWith + Result, to not wrap exceptions in AggregateException
     public static async Task<List<Lite<T>>> RetrieveAllLiteAsync<T>(CancellationToken token, Type? modelType = null)
         where T : Entity
     {
@@ -850,8 +850,8 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
 
     static readonly GenericInvoker<Func<List<PrimaryKey>, CancellationToken, Task<IList>>> giRetrieveListAsync =
         new((ids, token) => RetrieveListAsyncIList<Entity>(ids, token));
-    static Task<IList> RetrieveListAsyncIList<T>(List<PrimaryKey> ids, CancellationToken token) where T : Entity =>
-        RetrieveListAsync<T>(ids, token).ContinueWith(p => (IList)p.Result);
+    static async Task<IList> RetrieveListAsyncIList<T>(List<PrimaryKey> ids, CancellationToken token) where T : Entity =>
+        await RetrieveListAsync<T>(ids, token); //await instead of ContinueWith + Result, to not wrap exceptions in AggregateException
     public static async Task<List<T>> RetrieveListAsync<T>(List<PrimaryKey> ids, CancellationToken token)
         where T : Entity
     {
@@ -989,7 +989,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
 
     static readonly GenericInvoker<Func<List<PrimaryKey>, CancellationToken, Task<IList>>> giRetrieveListLiteAsync =
         new((ids, token) => RetrieveListLiteAsyncIList<Entity>(ids, token));
-    static Task<IList> RetrieveListLiteAsyncIList<T>(List<PrimaryKey> ids, CancellationToken token) where T : Entity => RetrieveListLiteAsync<T>(ids, token).ContinueWith(t => (IList)t.Result);
+    static async Task<IList> RetrieveListLiteAsyncIList<T>(List<PrimaryKey> ids, CancellationToken token) where T : Entity => await RetrieveListLiteAsync<T>(ids, token); //await instead of ContinueWith + Result, to not wrap exceptions in AggregateException
     public static async Task<List<Lite<T>>> RetrieveListLiteAsync<T>(List<PrimaryKey> ids, CancellationToken token, Type? modelType = null)
         where T : Entity
     {

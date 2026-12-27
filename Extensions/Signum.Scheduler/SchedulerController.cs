@@ -10,6 +10,8 @@ public class SchedulerController : ControllerBase
     [HttpGet("api/scheduler/view")]
     public SchedulerState View()
     {
+        SchedulerPermission.ViewSchedulerPanel.AssertAuthorized();
+
         var state = ScheduleTaskRunner.GetSchedulerState();
 
         return state;
