@@ -70,6 +70,7 @@ export interface MemberInfo {
   isPhone?: boolean;
   isMail?: boolean;
   hasFullTextIndex?: boolean;
+  secretScope?: string; //[SecretScope] of a SecretEmbedded property
 }
 
 export interface OperationInfo {

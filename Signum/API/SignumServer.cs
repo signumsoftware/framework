@@ -100,6 +100,15 @@ public static class SignumServer
         SecretLogic.Configuration ??= wsb.WebApplication.Configuration;
         ConfigureSecretEmbedded();
 
+        //The scope is fixed in code and not secret: the client shows the configuration key / vault secret that will be read
+        ReflectionServer.PropertyRouteExtension += (mi, pr) =>
+        {
+            if (pr.PropertyInfo?.PropertyType == typeof(SecretEmbedded) && pr.PropertyInfo.GetCustomAttribute<SecretScopeAttribute>() is { } scope)
+                mi.Extension.Add("secretScope", scope.Scope);
+
+            return mi;
+        };
+
         ReflectionServer.RegisterLike(typeof(ValidationMessage), () => UserHolder.Current != null);
         ReflectionServer.RegisterLike(typeof(SearchMessage), () => UserHolder.Current != null);
         ReflectionServer.RegisterLike(typeof(PaginationMode), () => UserHolder.Current != null);

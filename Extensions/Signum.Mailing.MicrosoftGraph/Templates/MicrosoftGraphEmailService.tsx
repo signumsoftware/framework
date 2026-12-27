@@ -15,7 +15,7 @@ export default function MicrosoftGraphEmailService(p: { ctx: TypeContext<Microso
         !sc.value.useActiveDirectoryConfiguration && <div>
           <AutoLine ctx={sc.subCtx(ca => ca.azure_DirectoryID)} />
           <AutoLine ctx={sc.subCtx(ca => ca.azure_ApplicationID)} />
-          <SecretLine ctx={sc.subCtx(ca => ca.azure_ClientSecret)} scope="GraphMail" />
+          <SecretLine ctx={sc.subCtx(ca => ca.azure_ClientSecret)} />
         </div>
       }
     </div>

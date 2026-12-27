@@ -11,8 +11,6 @@ export interface SecretLineProps {
   ctx: TypeContext<SecretEmbedded>;
   label?: React.ReactNode;
   helpText?: React.ReactNode;
-  /** The scope of the [SecretScope] attribute of the property, only to show the key that will be read. */
-  scope?: string;
 }
 
 /**
@@ -25,6 +23,8 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
   const forceUpdate = useForceUpdate();
   const secret = ctx.value;
   const plainText = secret.source == "UnsafePlainText";
+  /** The [SecretScope] of the property, sent by the server with the metadata: only to show the key that will be read */
+  const scope = ctx.propertyRoute?.member?.secretScope;
   const sources: SecretSource[] = SecretLine.allowWritingUnsafePlainText || plainText ?
     ["ConfigurationKey", "VaultKey", "UnsafePlainText"] :
     ["ConfigurationKey", "VaultKey"];
@@ -53,9 +53,9 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
 
   const reference =
     plainText ? <span className="text-danger">{(SecretLine.allowWritingUnsafePlainText ? SecretMessage.StoredInPlainTextInTheDatabaseLeaveEmptyToKeepTheCurrentValue : SecretMessage.StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt).niceToString()}</span> :
-      p.scope == null ? undefined :
-        secret.source == "ConfigurationKey" ? SecretMessage.ReadFromConfigurationKey0EnvironmentVariable1.niceToString(configurationKey(p.scope, secret.key, ":"), configurationKey(p.scope, secret.key, "__")) :
-          SecretMessage.ReadFromVaultSecret0.niceToString(p.scope + (secret.key ? "-" + secret.key : ""));
+      scope == null ? undefined :
+        secret.source == "ConfigurationKey" ? SecretMessage.ReadFromConfigurationKey0EnvironmentVariable1.niceToString(configurationKey(scope, secret.key, ":"), configurationKey(scope, secret.key, "__")) :
+          SecretMessage.ReadFromVaultSecret0.niceToString(scope + (secret.key ? "-" + secret.key : ""));
 
   const helpText = p.helpText && reference ? <>{reference}<br />{p.helpText}</> : (reference ?? p.helpText);
 
