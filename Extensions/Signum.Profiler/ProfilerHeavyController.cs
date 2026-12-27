@@ -114,6 +114,8 @@ public class ProfilerHeavyController : ControllerBase
     [HttpGet("api/profilerHeavy/download")]
     public FileStreamResult Download(string? indices = null)
     {
+        ProfilerPermission.ViewHeavyProfiler.AssertAuthorized();
+
         XDocument doc = indices == null ?
          HeavyProfiler.ExportXml() :
          HeavyProfiler.Find(indices).ExportXmlDocument(false);
@@ -131,6 +133,8 @@ public class ProfilerHeavyController : ControllerBase
     [HttpPost("api/profilerHeavy/upload")]
     public void Upload([Required, FromBody]FileUpload file)
     {
+        ProfilerPermission.ViewHeavyProfiler.AssertAuthorized();
+
         using (MemoryStream sr = new MemoryStream(file.content))
         {
             var doc = XDocument.Load(sr);

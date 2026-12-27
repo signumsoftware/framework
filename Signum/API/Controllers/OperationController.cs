@@ -39,7 +39,8 @@ public class OperationController : ControllerBase
     [HttpPost("api/operation/constructFromLite/{operationKey}"), ProfilerActionSplitter("operationKey")]
     public EntityPackTS? ConstructFromLite(string operationKey, [Required, FromBody] LiteOperationRequest request)
     {
-        var entity = request.lite.Retrieve();
+        request.GetOperationSymbol(operationKey, request.lite.EntityType); //Before retrieving, to not disclose whether the entity exists
+        var entity = RetrieveInUserInterface(request.lite);
         var op = request.GetOperationSymbol(operationKey, entity);
         var result = OperationLogic.ServiceConstructFrom(entity, op, request.ParseArgs(op));
         return result == null ? null : SignumServer.GetEntityPack(result);
@@ -72,7 +73,8 @@ public class OperationController : ControllerBase
     [HttpPost("api/operation/executeLite/{operationKey}"), ProfilerActionSplitter("operationKey")]
     public EntityPackTS ExecuteLite(string operationKey, [Required, FromBody] LiteOperationRequest request)
     {
-        var entity = request.lite.Retrieve();
+        request.GetOperationSymbol(operationKey, request.lite.EntityType); //Before retrieving, to not disclose whether the entity exists
+        var entity = RetrieveInUserInterface(request.lite);
         var op = request.GetOperationSymbol(operationKey, entity);
         var result = OperationLogic.ServiceExecute(entity, op, request.ParseArgs(op));
 
@@ -84,7 +86,8 @@ public class OperationController : ControllerBase
     [Produces("application/x-ndjson")]
     public Task ExecuteLiteWithProgress(string operationKey, [Required, FromBody] LiteOperationRequest request, CancellationToken cancellationToken)
     {
-        var e = request.lite.Retrieve();
+        request.GetOperationSymbol(operationKey, request.lite.EntityType); //Before retrieving, to not disclose whether the entity exists
+        var e = RetrieveInUserInterface(request.lite);
         var op = request.GetOperationSymbol(operationKey, e);
 
         return this.WithProgressProxy(pp =>
@@ -104,11 +107,25 @@ public class OperationController : ControllerBase
     [HttpPost("api/operation/deleteLite/{operationKey}"), ProfilerActionSplitter("operationKey")]
     public void DeleteLite(string operationKey, [Required, FromBody] LiteOperationRequest request)
     {
-        var e = request.lite.Retrieve();
-        var op = request.GetOperationSymbol(operationKey, request.lite.EntityType);
+        request.GetOperationSymbol(operationKey, request.lite.EntityType); //Before retrieving, to not disclose whether the entity exists
+        var e = RetrieveInUserInterface(request.lite);
+        var op = request.GetOperationSymbol(operationKey, e);
         OperationLogic.ServiceDelete(e, op, request.ParseArgs(op));
     }
 
+
+    //The entity the caller points to has to be visible in the user interface. Only the retrieve is scoped: the operation itself runs at database level
+    static Entity RetrieveInUserInterface(Lite<Entity> lite)
+    {
+        using (ExecutionMode.UserInterface())
+            return lite.Retrieve();
+    }
+
+    static async Task<Entity> RetrieveInUserInterfaceAsync(Lite<Entity> lite, CancellationToken cancellationToken)
+    {
+        using (ExecutionMode.UserInterface())
+            return await lite.RetrieveAsync(cancellationToken);
+    }
 
     public class ConstructOperationRequest : BaseOperationRequest
     {
@@ -213,10 +230,11 @@ public class OperationController : ControllerBase
     {
         return ForeachNDJson(request.Lites, cancellationToken, async lite =>
         {
-            var entity = await lite.RetrieveAsync(cancellationToken);
+            request.GetOperationSymbol(operationKey, lite.EntityType); //Before retrieving, to not disclose whether the entity exists
+            var entity = await RetrieveInUserInterfaceAsync(lite, cancellationToken);
+            var op = request.GetOperationSymbol(operationKey, entity); //With the entity, so type conditions are evaluated for the user interface
             if (request.Setters.HasItems())
                 MultiSetter.SetSetters(entity, request.Setters, PropertyRoute.Root(entity.GetType()), null);
-            var op = request.GetOperationSymbol(operationKey, entity.GetType());
             OperationLogic.ServiceConstructFrom(entity, op, request.ParseArgs(op));
         });
     }
@@ -229,10 +247,11 @@ public class OperationController : ControllerBase
     {
         return ForeachNDJson(request.Lites, cancellationToken, async lite =>
         {
-            var entity = await lite.RetrieveAsync(cancellationToken);
+            request.GetOperationSymbol(operationKey, lite.EntityType); //Before retrieving, to not disclose whether the entity exists
+            var entity = await RetrieveInUserInterfaceAsync(lite, cancellationToken);
+            var op = request.GetOperationSymbol(operationKey, entity); //With the entity, so type conditions are evaluated for the user interface
             if (request.Setters.HasItems())
                 MultiSetter.SetSetters(entity, request.Setters, PropertyRoute.Root(entity.GetType()), null);
-            var op = request.GetOperationSymbol(operationKey, entity.GetType());
             OperationLogic.ServiceExecute(entity, op, request.ParseArgs(op));
         });
     }
@@ -245,11 +264,12 @@ public class OperationController : ControllerBase
     {
         return ForeachNDJson(request.Lites, cancellationToken, async lite =>
         {
-            var entity = await lite.RetrieveAsync(cancellationToken);
+            request.GetOperationSymbol(operationKey, lite.EntityType); //Before retrieving, to not disclose whether the entity exists
+            var entity = await RetrieveInUserInterfaceAsync(lite, cancellationToken);
+            var op = request.GetOperationSymbol(operationKey, entity); //With the entity, so type conditions are evaluated for the user interface
             if (request.Setters.HasItems())
                 MultiSetter.SetSetters(entity, request.Setters, PropertyRoute.Root(entity.GetType()), null);
 
-            var op = request.GetOperationSymbol(operationKey, entity.GetType());
             OperationLogic.ServiceDelete(entity, op, request.ParseArgs(op));
         });
     }

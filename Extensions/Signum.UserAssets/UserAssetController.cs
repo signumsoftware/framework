@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.IO;
 using Microsoft.AspNetCore.Mvc;
+using Signum.Security;
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using Signum.API.Controllers;
@@ -31,7 +32,14 @@ public class UserAssetController : ControllerBase
         var qd = QueryLogic.Queries.QueryDescription(queryName);
         var options = SubTokensOptions.CanAnyAll | SubTokensOptions.CanElement | (request.canAggregate ? SubTokensOptions.CanAggregate : 0) | (request.canTimeSeries ? SubTokensOptions.CanTimeSeries : 0);
 
-        using (request.entity != null ? CurrentEntityConverter.SetCurrentEntity(request.entity.RetrieveAndRemember()) : null)
+        Entity? currentEntity = null;
+        if (request.entity != null)
+        {
+            using (ExecutionMode.UserInterface()) //The caller chooses the entity, so it has to be visible in the user interface
+                currentEntity = request.entity.RetrieveAndRemember();
+        }
+
+        using (currentEntity != null ? CurrentEntityConverter.SetCurrentEntity(currentEntity) : null)
         {
             var result = ParseFilterInternal(request.filters, qd, options, 0).ToList();
 
@@ -247,6 +255,8 @@ public class UserAssetController : ControllerBase
     [HttpPost("api/userAssets/export")]
     public FileStreamResult Export([Required, FromBody]Lite<IUserAssetEntity>[] lites)
     {
+        UserAssetPermission.UserAssetsToXML.AssertAuthorized();
+
         var bytes = UserAssetsExporter.ToXml(lites.RetrieveList().ToArray().OrderBy(a => a.Id).ToArray());
 
         string typeName = lites.Select(a => a.EntityType).Distinct().SingleEx().Name;
@@ -258,12 +268,16 @@ public class UserAssetController : ControllerBase
     [HttpPost("api/userAssets/importPreview")]
     public UserAssetPreviewModel ImportPreview([Required, FromBody]FileUpload file)
     {
+        UserAssetPermission.UserAssetsToXML.AssertAuthorized();
+
         return UserAssetsImporter.Preview(file.content);
     }
 
     [HttpPost("api/userAssets/import")]
     public void Import([Required, FromBody] FileUploadWithModel<UserAssetPreviewModel> file)
     {
+        UserAssetPermission.UserAssetsToXML.AssertAuthorized();
+
         UserAssetsImporter.Import(file.file.content, file.model);
     }
 

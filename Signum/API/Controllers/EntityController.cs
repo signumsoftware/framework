@@ -17,7 +17,10 @@ public class EntitiesController : ControllerBase
 
         return ExecutionMode.ApiRetrievedScope(lite, "EntitiesController.GetEntity").Using(() =>
         {
-            var entity = Database.Retrieve(entityType, primaryKey, partitionId);
+            Entity entity;
+            using (ExecutionMode.UserInterface())
+                entity = Database.Retrieve(lite);
+
             return entity;
         });
 
@@ -54,7 +57,10 @@ public class EntitiesController : ControllerBase
 
         return ExecutionMode.ApiRetrievedScope(lite, "EntitiesController.GetEntityPack").Using(() =>
         {
-            var entity = Database.Retrieve(lite);
+            Entity entity;
+            using (ExecutionMode.UserInterface())
+                entity = Database.Retrieve(lite);
+
             return SignumServer.GetEntityPack(entity);
         });
     }
@@ -71,7 +77,8 @@ public class EntitiesController : ControllerBase
         if (lites == null || lites.Length == 0)
             throw new ArgumentNullException(nameof(lites));
 
-        return lites.Select(a => Database.GetLiteModel(a.EntityType, a.Id, a.ModelType)).ToArray();
+        using (ExecutionMode.UserInterface())
+            return lites.Select(a => Database.GetLiteModel(a.EntityType, a.Id, a.ModelType)).ToArray();
     }
 
     [HttpGet("api/fetchAll/{typeName}"), ProfilerActionSplitter("typeName")]
@@ -86,7 +93,8 @@ public class EntitiesController : ControllerBase
             throw new ArgumentNullException($"{typeName} is a Transactional entity");
 
 
-        return Database.RetrieveAll(type);
+        using (ExecutionMode.UserInterface())
+            return Database.RetrieveAll(type);
     }
 
     [HttpPost("api/validateEntity"), ValidateModelFilter]
@@ -102,6 +110,7 @@ public class EntitiesController : ControllerBase
 
         var primaryKey = PrimaryKey.Parse(id, entityType);
 
-        return Database.Exists(entityType, primaryKey);
+        using (ExecutionMode.UserInterface())
+            return Database.Exists(entityType, primaryKey);
     }
 }
