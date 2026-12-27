@@ -1,5 +1,3 @@
-using Signum.Eval.TypeHelp;
-
 namespace Signum.Templating;
 
 
@@ -13,8 +11,6 @@ public static class TemplatingLogic
             return;
 
         SymbolLogic<ModelConverterSymbol>.Start(sb, () => Converters.Keys);
-
-        TypeHelpLogic.Start(sb);
     }
 
     public static void Register<F, T>(ModelConverterSymbol modelConverter, Func<F, T> converterFunction)
