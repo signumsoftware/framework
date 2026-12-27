@@ -5,6 +5,10 @@
 import { MessageKey, QueryKey, Type, EnumType, registerSymbol } from './Reflection'
 import * as Entities from './Signum.Entities'
 
+export interface SecretEmbedded {
+  /** Written by the server instead of unsafeValue, that is never sent. Sending false removes the stored secret. */
+  hasUnsafeValue?: boolean;
+}
 
 export interface IUserEntity extends Entities.Entity {
 }
@@ -26,6 +30,7 @@ export namespace SecretMessage {
   export const StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt: MessageKey = new MessageKey("SecretMessage", "StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt");
   export const Name: MessageKey = new MessageKey("SecretMessage", "Name");
   export const NotSet: MessageKey = new MessageKey("SecretMessage", "NotSet");
+  export const RemoveTheStoredSecret: MessageKey = new MessageKey("SecretMessage", "RemoveTheStoredSecret");
 }
 
 export const SecretSource: EnumType<SecretSource> = new EnumType<SecretSource>("SecretSource");

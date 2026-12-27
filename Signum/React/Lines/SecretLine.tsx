@@ -5,6 +5,7 @@ import { SecretEmbedded, SecretMessage, SecretSource } from '../Signum.Security'
 import { EnumLine } from './EnumLine'
 import { FormGroup } from './FormGroup'
 import { TextBoxLine, PasswordLine } from './TextBoxLine'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 
 export interface SecretLineProps {
   ctx: TypeContext<SecretEmbedded>;
@@ -22,8 +23,7 @@ export interface SecretLineProps {
 export function SecretLine(p: SecretLineProps): React.ReactElement {
   const ctx = p.ctx;
   const forceUpdate = useForceUpdate();
-  /** hasUnsafeValue is a virtual property written by the server (SignumServer.ConfigureSecretEmbedded): the secret itself is never sent */
-  const secret = ctx.value as SecretEmbedded & { hasUnsafeValue?: boolean };
+  const secret = ctx.value;
   const plainText = secret.source == "UnsafePlainText";
   const sources: SecretSource[] = SecretLine.allowWritingUnsafePlainText || plainText ?
     ["ConfigurationKey", "VaultKey", "UnsafePlainText"] :
@@ -33,6 +33,21 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
     secret.key = null;
     secret.unsafeValue = null;
     secret.modified = true;
+    forceUpdate();
+  }
+
+  /** The server removes the stored secret when it receives hasUnsafeValue: false */
+  function handleRemove() {
+    secret.unsafeValue = null;
+    secret.hasUnsafeValue = false;
+    secret.modified = true;
+    forceUpdate();
+  }
+
+  /** A typed value has to win over an earlier remove: the properties are read in order, and hasUnsafeValue comes last */
+  function handleUnsafeValueChange() {
+    if (secret.unsafeValue)
+      secret.hasUnsafeValue = true;
     forceUpdate();
   }
 
@@ -54,7 +69,11 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
         </div>
         <div className="col-sm-8">
           {plainText ?
-            <PasswordLine ctx={ctx.subCtx(s => s.unsafeValue, { formGroupStyle: "None" })} readOnly={!SecretLine.allowWritingUnsafePlainText}
+            <PasswordLine ctx={ctx.subCtx(s => s.unsafeValue, { formGroupStyle: "None" })} readOnly={!SecretLine.allowWritingUnsafePlainText} onChange={handleUnsafeValueChange}
+              extraButtons={() => secret.hasUnsafeValue && !ctx.readOnly ?
+                <button type="button" className="btn input-group-text sf-line-button sf-remove" title={SecretMessage.RemoveTheStoredSecret.niceToString()} onClick={handleRemove}>
+                  <FontAwesomeIcon icon="xmark" aria-hidden />
+                </button> : undefined}
               valueHtmlAttributes={{ className: "border-danger text-danger", autoComplete: "new-password", placeholder: secret.hasUnsafeValue ? "••••••••" : SecretMessage.NotSet.niceToString() }} /> :
             <TextBoxLine ctx={ctx.subCtx(s => s.key, { formGroupStyle: "None" })} onChange={forceUpdate} valueHtmlAttributes={{ placeholder: SecretMessage.Name.niceToString() }} />
           }

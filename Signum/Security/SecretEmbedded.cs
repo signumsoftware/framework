@@ -112,4 +112,6 @@ public enum SecretMessage
     Name,
 
     NotSet,
+
+    RemoveTheStoredSecret,
 }

@@ -151,7 +151,8 @@ public static class SignumServer
     /// A secret in plain text is write-only for the API: it is never sent to the client, and receiving it empty keeps the stored value.
     /// Writing a new one (a value, or switching the source to plain text) needs SecretLogic.AllowWritingUnsafePlainText.
     /// SecretEmbedded.Key, the name of a configuration or vault reference, is not secret and travels normally.
-    /// The client receives the virtual property hasUnsafeValue instead, to show whether a plain text secret is stored.
+    /// The client receives the virtual property hasUnsafeValue instead, to show whether a plain text secret is stored,
+    /// and sends it as false to remove the stored secret (allowed without SecretLogic.AllowWritingUnsafePlainText).
     /// </summary>
     static void ConfigureSecretEmbedded()
     {
@@ -189,7 +190,24 @@ public static class SignumServer
                 writer.WritePropertyName("hasUnsafeValue");
                 writer.WriteBooleanValue(((SecretEmbedded)ctx.Entity).UnsafeValue.HasText());
             },
-            CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) => reader.Skip(), //Only informative
+            CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
+            {
+                if (reader.TokenType != JsonTokenType.False)
+                {
+                    reader.Skip();
+                    return;
+                }
+
+                var secret = (SecretEmbedded)ctx.Entity;
+                if (secret.UnsafeValue == null)
+                    return;
+
+                var sm = EntityJsonContext.CurrentSerializationPath!.CurrentSerializationMetadata();
+
+                WebEntityJsonConverterFactory.AssertCanWrite(ctx.ParentPropertyRoute.Add(piValue), ctx.Entity, sm);
+
+                secret.UnsafeValue = null;
+            },
         });
 
         pc.CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
