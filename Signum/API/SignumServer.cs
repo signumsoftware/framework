@@ -192,11 +192,9 @@ public static class SignumServer
             },
             CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
             {
+                //The value is a single token (true, false or null) already read: nothing to skip, and Skip() throws on a streamed body
                 if (reader.TokenType != JsonTokenType.False)
-                {
-                    reader.Skip();
                     return;
-                }
 
                 var secret = (SecretEmbedded)ctx.Entity;
                 if (secret.UnsafeValue == null)
