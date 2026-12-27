@@ -30,6 +30,13 @@ public static class SecretLogic
     /// <summary>Whether the current user can see, in the user interface, any of the <see cref="TypesWithSecrets"/>.</summary>
     public static bool CanViewTypesWithSecrets() => TypesWithSecrets.Any(t => Schema.Current.IsAllowed(t, inUserInterface: true) == null);
 
+    /// <summary>
+    /// Whether the API accepts a new <see cref="SecretSource.UnsafePlainText"/> secret: typing a value, or switching a property to plain text.
+    /// False by default; meant to be set in a development environment only.
+    /// Existing plain text secrets are resolved and can be saved unchanged either way, and C# code can always assign them.
+    /// </summary>
+    public static bool AllowWritingUnsafePlainText = false;
+
     static readonly Regex NameRegex = new Regex(@"^[A-Za-z0-9_\-]+$");
 
     public static bool IsValidName(string name) => NameRegex.IsMatch(name);
@@ -80,9 +87,9 @@ public static class SecretLogic
             return null;
 
         if (secret.Source == SecretSource.UnsafePlainText)
-            return secret.Value;
+            return secret.UnsafeValue;
 
-        var name = secret.Value.DefaultToNull();
+        var name = secret.Key.DefaultToNull();
 
         if (name != null && !IsValidName(name))
             throw new InvalidOperationException($"'{name}' is not a valid secret name for {pi.DeclaringType!.Name}.{pi.Name}");

@@ -98,6 +98,7 @@ public static class SignumServer
         ReflectionServer.Start();
 
         SecretLogic.Configuration ??= wsb.WebApplication.Configuration;
+        ConfigureSecretEmbedded();
 
         ReflectionServer.RegisterLike(typeof(ValidationMessage), () => UserHolder.Current != null);
         ReflectionServer.RegisterLike(typeof(SearchMessage), () => UserHolder.Current != null);
@@ -144,6 +145,59 @@ public static class SignumServer
             }
 
         return result;
+    }
+
+    /// <summary>
+    /// A secret in plain text is write-only for the API: it is never sent to the client, and receiving it empty keeps the stored value.
+    /// Writing a new one (a value, or switching the source to plain text) needs SecretLogic.AllowWritingUnsafePlainText.
+    /// SecretEmbedded.Key, the name of a configuration or vault reference, is not secret and travels normally.
+    /// </summary>
+    static void ConfigureSecretEmbedded()
+    {
+        var piValue = ReflectionTools.GetPropertyInfo((SecretEmbedded s) => s.UnsafeValue);
+        var piSource = ReflectionTools.GetPropertyInfo((SecretEmbedded s) => s.Source);
+        var pcs = WebEntityJsonConverterFactory.GetPropertyConverters(typeof(SecretEmbedded));
+        var pc = pcs.GetOrThrow("unsafeValue");
+
+        pcs.GetOrThrow("source").CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
+        {
+            var sm = EntityJsonContext.CurrentSerializationPath!.CurrentSerializationMetadata();
+
+            WebEntityJsonConverterFactory.AssertCanWrite(ctx.ParentPropertyRoute.Add(piSource), ctx.Entity, sm);
+
+            var source = JsonSerializer.Deserialize<SecretSource>(ref reader, ctx.JsonSerializerOptions);
+
+            var secret = (SecretEmbedded)ctx.Entity;
+
+            if (source == secret.Source)
+                return;
+
+            if (source == SecretSource.UnsafePlainText && !SecretLogic.AllowWritingUnsafePlainText)
+                throw new ApplicationException(SecretMessage.WritingSecretsInPlainTextIsNotAllowed.NiceToString());
+
+            secret.Source = source;
+        };
+
+        pc.CustomWriteJsonProperty = (writer, ctx) => { }; //Never sent
+
+        pc.CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
+        {
+            var sm = EntityJsonContext.CurrentSerializationPath!.CurrentSerializationMetadata();
+
+            WebEntityJsonConverterFactory.AssertCanWrite(ctx.ParentPropertyRoute.Add(piValue), ctx.Entity, sm);
+
+            var value = reader.TokenType == JsonTokenType.Null ? null : reader.GetString();
+
+            var secret = (SecretEmbedded)ctx.Entity;
+
+            if (string.IsNullOrEmpty(value))
+                return; //Keeps the stored value: PreSaving removes it when the source is not plain text
+
+            if (!SecretLogic.AllowWritingUnsafePlainText)
+                throw new ApplicationException(SecretMessage.WritingSecretsInPlainTextIsNotAllowed.NiceToString());
+
+            secret.UnsafeValue = value;
+        };
     }
 }
 

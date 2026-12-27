@@ -12,40 +12,53 @@ public class SecretEmbedded : EmbeddedEntity
     public SecretSource Source { get; set; } = SecretSource.ConfigurationKey;
 
     /// <summary>
-    /// <see cref="SecretSource.UnsafePlainText"/>: the secret itself.
-    /// Otherwise an optional instance name, appended to the scope of the property.
+    /// <see cref="SecretSource.ConfigurationKey"/> or <see cref="SecretSource.VaultKey"/>: an optional instance name,
+    /// appended to the scope of the property. Not a secret.
     /// </summary>
-    [StringLengthValidator(Max = 300), AvoidDump]
-    public string? Value { get; set; }
+    [StringLengthValidator(Max = 100)]
+    public string? Key { get; set; }
 
-    public bool IsSet() => Source != SecretSource.UnsafePlainText || Value.HasText();
+    /// <summary>
+    /// <see cref="SecretSource.UnsafePlainText"/>: the secret itself, stored in the database.
+    /// Write-only in the API (see SignumServer), not available in queries and not dumped.
+    /// </summary>
+    [StringLengthValidator(Max = 300), AvoidDump, QueryableProperty(false)]
+    public string? UnsafeValue { get; set; }
+
+    public bool IsSet() => Source != SecretSource.UnsafePlainText || UnsafeValue.HasText();
 
     protected internal override string? PropertyValidation(PropertyInfo pi)
     {
-        if (pi.Name == nameof(Value) && Value.HasText() && Source != SecretSource.UnsafePlainText)
-        {
-            if (!SecretLogic.IsValidName(Value))
-                return SecretMessage._0CanOnlyContainLettersDigitsUnderscoreAndHyphen.NiceToString(pi.NiceName());
-        }
+        if (pi.Name == nameof(Key) && Key.HasText() && !SecretLogic.IsValidName(Key))
+            return SecretMessage._0CanOnlyContainLettersDigitsUnderscoreAndHyphen.NiceToString(pi.NiceName());
 
         return base.PropertyValidation(pi);
+    }
+
+    /// <summary>Only the field of the current <see cref="Source"/> is kept.</summary>
+    protected internal override void PreSaving(PreSavingContext ctx)
+    {
+        if (Source == SecretSource.UnsafePlainText)
+            Key = null;
+        else
+            UnsafeValue = null;
+
+        base.PreSaving(ctx);
     }
 
     public SecretEmbedded Clone() => new SecretEmbedded
     {
         Source = Source,
-        Value = Value,
+        Key = Key,
+        UnsafeValue = UnsafeValue,
     };
 
-    public override string ToString() => Source == SecretSource.UnsafePlainText ? "*****" : $"{Source.NiceToString()} {Value}".Trim();
+    public override string ToString() => Source == SecretSource.UnsafePlainText ? "*****" : $"{Source.NiceToString()} {Key}".Trim();
 }
 
 public enum SecretSource
 {
-    /// <summary>
-    /// The secret is stored in the database and is not protected: it travels to the client and can be read with a query
-    /// by anyone who can read the entity. Kept for existing data and local development.
-    /// </summary>
+    /// <summary>The secret is stored in the database (<see cref="SecretEmbedded.UnsafeValue"/>). Kept for existing data and local development.</summary>
     [Description("Plain text (unsafe)")]
     UnsafePlainText = 0,
 
@@ -87,8 +100,14 @@ public enum SecretMessage
     [Description("Read from vault secret {0}")]
     ReadFromVaultSecret0,
 
-    [Description("Stored in plain text in the database: anyone who can read this entity can read it. Use configuration or a vault")]
-    StoredInPlainTextInTheDatabaseAnyoneWhoCanReadThisEntityCanReadIt,
+    [Description("Writing secrets in plain text is not allowed. Use configuration or a vault")]
+    WritingSecretsInPlainTextIsNotAllowed,
+
+    [Description("Stored in plain text in the database. Leave empty to keep the current value")]
+    StoredInPlainTextInTheDatabaseLeaveEmptyToKeepTheCurrentValue,
+
+    [Description("Stored in plain text in the database. Choose configuration or a vault to replace it")]
+    StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt,
 
     Name,
 }
