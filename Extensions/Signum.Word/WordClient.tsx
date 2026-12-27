@@ -19,7 +19,6 @@ import WordSearchMenu from "./WordSearchMenu";
 import WordEntityMenu from "./WordEntityMenu";
 import { ButtonsContext, ButtonBarElement } from "@framework/TypeContext";
 import { Dropdown } from 'react-bootstrap';
-import { EvalClient } from '../Signum.Eval/EvalClient';
 import { SearchControlLoaded } from '@framework/Search';
 import { ChangeLogClient } from '@framework/Basics/ChangeLogClient';
 
@@ -29,7 +28,6 @@ export namespace WordClient {
   
     ChangeLogClient.registerChangeLogModule("Signum.Word", () => import("./Changelog"));
   
-    EvalClient.Options.checkEvalFindOptions.push(WordTemplateEntity.findOptions());
     register(QueryModel, {
       createFromTemplate: wt => Navigator.view(QueryModel.New({ queryKey: wt.query!.key })),
       createFromEntities: (wt, lites) => {

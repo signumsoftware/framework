@@ -8,10 +8,8 @@ import { Finder } from '@framework/Finder'
 import { Navigator } from '@framework/Navigator'
 import { getTypeInfos } from '@framework/Reflection'
 import { WordTemplateEntity } from '../Signum.Word'
-import { TemplateApplicableEval } from '../../Signum.Templating/Signum.Templating'
 import { FileLine } from '../../Signum.Files/Components/FileLine'
 import TemplateControls from '../../Signum.Templating/TemplateControls'
-import TemplateApplicable from '../../Signum.Templating/Templates/TemplateApplicable'
 import FilterBuilderEmbedded from '../../Signum.UserAssets/Templates/FilterBuilderEmbedded'
 import { Tabs, Tab } from 'react-bootstrap';
 import { QueryDescription } from '@framework/FindOptions'
@@ -92,13 +90,6 @@ export default function WordTemplate(p: { ctx: TypeContext<WordTemplateEntity> }
             ]} />
           </Tab>
         }
-        <Tab eventKey="applicable" title={
-          <span style={{ fontWeight: ctx.value.applicable ? "bold" : undefined }}>
-            {ctx.niceName(a => a.applicable)}
-          </span>}>
-          <EntityDetail ctx={ctx.subCtx(e => e.applicable)} onChange={forceUpdate}
-            getComponent={ctxApp => <TemplateApplicable ctx={ctxApp} query={ctx.value.query!} />} />
-        </Tab>
       </Tabs>
 
     </div>

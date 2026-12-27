@@ -1,13 +1,11 @@
 import * as React from 'react'
 import { FormGroup, AutoLine, EntityLine, EntityCombo, EntityDetail, EntityRepeater, EntityTabRepeater, EntityTable, EntityAccordion, Binding, CheckboxLine, TextAreaLine } from '@framework/Lines'
 import { TypeContext } from '@framework/TypeContext'
-import { TemplateApplicableEval } from '../../Signum.Templating/Signum.Templating'
 import QueryTokenEmbeddedBuilder from '../../Signum.UserAssets/Templates/QueryTokenEmbeddedBuilder'
 import TemplateControls from '../../Signum.Templating/TemplateControls'
 import HtmlCodeMirror from '../../Signum.CodeMirror/HtmlCodeMirror'
 import IFrameRenderer from './IframeRenderer'
 import AutoLineModal from '@framework/AutoLineModal'
-import TemplateApplicable from '../../Signum.Templating/Templates/TemplateApplicable';
 import { useForceUpdate, useUpdatedRef } from '@framework/Hooks'
 import FilterBuilderEmbedded from '../../Signum.UserAssets/Templates/FilterBuilderEmbedded'
 import { Tabs, Tab } from 'react-bootstrap';
@@ -95,13 +93,6 @@ export default function EmailTemplate(p: { ctx: TypeContext<EmailTemplateEntity>
               ]} />
             </Tab>
             }
-            <Tab eventKey="applicable" title={
-              <span style={{ fontWeight: ctx.value.applicable ? "bold" : undefined }}>
-                {ctx.niceName(a => a.applicable)}
-              </span>}>
-              <EntityDetail ctx={ctx3.subCtx(e => e.applicable)} onChange={forceUpdate}
-                getComponent={ec2 => <TemplateApplicable ctx={ec2} query={ctx.value.query!} />} />
-            </Tab>
             
           </Tabs>
         </div>

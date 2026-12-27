@@ -3,12 +3,11 @@ using System.Xml.Linq;
 using Signum.UserAssets;
 using Signum.UserAssets.Queries;
 using Signum.Templating;
-using Signum.Eval;
 
 namespace Signum.Mailing.Templates;
 
 [EntityKind(EntityKind.Main, EntityData.Master), PrimaryKey(typeof(Guid))]
-public class EmailTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
+public class EmailTemplateEntity : Entity, IUserAssetEntity
 {
     public EmailTemplateEntity()
     {
@@ -61,9 +60,6 @@ public class EmailTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
     [BindParent]
     public MList<EmailTemplateMessageEmbedded> Messages { get; set; } = new MList<EmailTemplateMessageEmbedded>();
 
-    [BindParent]
-    public TemplateApplicableEval? Applicable { get; set; }
-
 
     protected override string? PropertyValidation(PropertyInfo pi)
     {
@@ -108,21 +104,6 @@ public class EmailTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
             a.ParseData(this, description);
     }
 
-    public bool IsApplicable(Entity? entity)
-    {
-        if (Applicable == null)
-            return true;
-
-        try
-        {
-            return Applicable.Algorithm!.ApplicableUntyped(entity);
-        }
-        catch (Exception e)
-        {
-            throw new ApplicationException($"Error evaluating Applicable for EmailTemplate '{Name}' with entity '{entity}': " + e.Message, e);
-        }
-    }
-
     public XElement ToXml(IToXmlContext ctx)
     {
         return new XElement("EmailTemplate",
@@ -161,9 +142,7 @@ public class EmailTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
                     new XAttribute("CultureInfo", x.CultureInfo.Name),
                     new XAttribute("Subject", x.Subject),
                     new XCData(x.Text)
-                ))),
-
-            this.Applicable?.Let(app => EvalXml.ToXml("Applicable", app))!
+                )))
         );
     }
 
@@ -215,8 +194,6 @@ public class EmailTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
 
         Attachments.SynchronizeAttachments(element.Element("Attachments")?.Elements().ToList(), ctx, this);
 
-        Applicable = !EvalXml.HasScripts(element, "Applicable") ? null :
-            (Applicable ?? new TemplateApplicableEval()).Do(app => EvalXml.FromXml(element, "Applicable", app));
         if (Query != null)
             ParseData(ctx.GetQueryDescription(Query));
     }

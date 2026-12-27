@@ -320,7 +320,6 @@ public static class EmailTemplateLogic
                     {
                         Name = $"{e.Name} (Cloned)",
                         MasterTemplate = e.MasterTemplate,
-                        Applicable = e.Applicable == null ? null : new TemplateApplicableEval() { ScriptCS = e.Applicable.ScriptCS, ScriptTS = e.Applicable.ScriptTS },
                         DisableAuthorization = e.DisableAuthorization,
                         EditableMessage = e.EditableMessage,
                         GroupResults = e.GroupResults,
@@ -714,12 +713,20 @@ public static class EmailTemplateLogic
     }
 
 
+    /// <summary>
+    /// Extension point to decide in code whether a template is offered / used for an entity (the entity is null in a search control without selection).
+    /// Replaces the C# script that could be written in the template (TemplateApplicableEval), removed because it compiled and ran code stored in the database.
+    /// Combine with the previous value to keep the conditions of other modules:
+    /// <code>var prev = EmailTemplateLogic.IsApplicable; EmailTemplateLogic.IsApplicable = (t, e) => prev(t, e) &amp;&amp; ...;</code>
+    /// </summary>
+    public static Func<EmailTemplateEntity, Entity?, bool> IsApplicable = (template, entity) => true;
+
     public static List<Lite<EmailTemplateEntity>> GetApplicableEmailTemplates(object queryName, Entity? entity, EmailTemplateVisibleOn visibleOn)
     {
         var isAllowed = Schema.Current.GetInMemoryFilter<EmailTemplateEntity>(userInterface: false);
         return TemplatesByQueryName.Value.TryGetC(queryName).EmptyIfNull()
             .Where(a => isAllowed(a) && IsVisible(a, visibleOn))
-            .Where(a => a.IsApplicable(entity))
+            .Where(a => IsApplicable(a, entity))
             .Select(a => a.ToLite())
             .ToList();
     }

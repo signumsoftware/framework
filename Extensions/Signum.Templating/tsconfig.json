@@ -9,7 +9,6 @@
   "references": [
     { "path": "../../Signum" },
     { "path": "../Signum.UserAssets" },
-    { "path": "../Signum.CodeMirror" },
-    { "path": "../Signum.Eval" }
+    { "path": "../Signum.CodeMirror" }
   ]
 }

@@ -346,7 +346,7 @@ public static class EmailModelLogic
         if (templates.IsNullOrEmpty())
             return CreateDefaultEmailTemplate(emailModelEntity);
      
-        return templates.Where(t => t.IsApplicable(entity)).SingleEx(() => "Active EmailTemplates for EmailModel {0}".FormatWith(emailModelEntity));
+        return templates.Where(t => EmailTemplateLogic.IsApplicable(t, entity)).SingleEx(() => "Active EmailTemplates for EmailModel {0}".FormatWith(emailModelEntity));
     }
 
     public static EmailTemplateEntity CreateDefaultEmailTemplate(EmailModelEntity emailModelEntity, Action<EmailTemplateEntity>? completeContext = null)

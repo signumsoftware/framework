@@ -8,7 +8,6 @@ import * as Basics from '../../Signum/React/Signum.Basics'
 import * as Operations from '../../Signum/React/Signum.Operations'
 import * as UserAssets from '../Signum.UserAssets/Signum.UserAssets'
 import * as Queries from '../Signum.UserAssets/Signum.UserAssets.Queries'
-import * as Templating from '../Signum.Templating/Signum.Templating'
 import * as Mailing from './Signum.Mailing'
 import * as Files from '../Signum.Files/Signum.Files'
 
@@ -56,7 +55,7 @@ export interface EmailTemplateAddressEmbedded extends Entities.EmbeddedEntity {
 }
 
 export const EmailTemplateEntity: Type<EmailTemplateEntity> = new Type<EmailTemplateEntity>("EmailTemplate");
-export interface EmailTemplateEntity extends Entities.Entity, UserAssets.IUserAssetEntity, Templating.IContainsQuery {
+export interface EmailTemplateEntity extends Entities.Entity, UserAssets.IUserAssetEntity {
   Type: "EmailTemplate";
   name: string;
   editableMessage: boolean;
@@ -72,7 +71,6 @@ export interface EmailTemplateEntity extends Entities.Entity, UserAssets.IUserAs
   masterTemplate: Entities.Lite<EmailMasterTemplateEntity> | null;
   messageFormat: EmailMessageFormat;
   messages: Entities.MList<EmailTemplateMessageEmbedded>;
-  applicable: Templating.TemplateApplicableEval | null;
 }
 
 export const EmailTemplateFromEmbedded: Type<EmailTemplateFromEmbedded> = new Type<EmailTemplateFromEmbedded>("EmailTemplateFromEmbedded");

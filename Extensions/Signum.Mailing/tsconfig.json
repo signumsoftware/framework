@@ -12,7 +12,6 @@
     { "path": "../Signum.UserAssets" },
     { "path": "../Signum.Templating" },
     { "path": "../Signum.Files" },
-    { "path": "../Signum.Eval" },
     { "path": "../Signum.HtmlEditor" },
     { "path": "../Signum.CodeMirror" },
     { "path": "../Signum.Scheduler" },

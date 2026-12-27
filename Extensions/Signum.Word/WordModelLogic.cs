@@ -283,7 +283,7 @@ public static class WordModelLogic
         var ci = WordTemplateLogic.GetCultureInfo?.Invoke(entity) ?? CultureInfo.CurrentCulture;
         
         var isAllowed = Schema.Current.GetInMemoryFilter<WordTemplateEntity>(userInterface: false);
-        var candidates = templates.Where(isAllowed).Where(t => t.IsApplicable(entity));
+        var candidates = templates.Where(isAllowed).Where(t => WordTemplateLogic.IsApplicable(t, entity));
         return GetTemplate(candidates, model, ci) ??
             GetTemplate(candidates, model, CultureInfo.CurrentCulture.Parent) ??
             candidates.SingleEx(

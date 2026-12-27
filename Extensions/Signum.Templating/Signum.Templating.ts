@@ -5,7 +5,6 @@
 import { MessageKey, QueryKey, Type, EnumType, registerSymbol } from '../../Signum/React/Reflection'
 import * as Entities from '../../Signum/React/Signum.Entities'
 import * as Basics from '../../Signum/React/Signum.Basics'
-import * as Eval from '../Signum.Eval/Signum.Eval'
 
 import { FilterOptionParsed, OrderOptionParsed, FilterRequest, OrderRequest, Pagination } from '@framework/FindOptions'
 
@@ -19,10 +18,6 @@ export interface QueryModel {
 }
 
 export interface ITemplateApplicable {}
-
-export interface IContainsQuery extends Entities.Entity {
-  query: Basics.QueryEntity | null;
-}
 
 export const ModelConverterSymbol: Type<ModelConverterSymbol> = new Type<ModelConverterSymbol>("ModelConverter");
 export interface ModelConverterSymbol extends Basics.Symbol {
@@ -42,11 +37,6 @@ export interface QueryModel extends Entities.ModelEntity {
 
 export namespace QueryModelMessage {
   export const ConfigureYourQueryAndPressSearchBeforeOk: MessageKey = new MessageKey("QueryModelMessage", "ConfigureYourQueryAndPressSearchBeforeOk");
-}
-
-export const TemplateApplicableEval: Type<TemplateApplicableEval> = new Type<TemplateApplicableEval>("TemplateApplicableEval");
-export interface TemplateApplicableEval extends Eval.EvalEmbedded<ITemplateApplicable> {
-  Type: "TemplateApplicableEval";
 }
 
 export namespace TemplateMessage {

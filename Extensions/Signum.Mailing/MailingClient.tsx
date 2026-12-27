@@ -13,7 +13,6 @@ import { EmailMessageEntity, EmailMessageOperation, EmailRecipientEmbedded, Emai
 import { EmailSenderConfigurationEntity, EmailAddressEmbedded } from './Signum.Mailing'
 import * as OmniboxSpecialAction from '@framework/OmniboxSpecialAction'
 import { AuthClient } from '../Signum.Authorization/AuthClient'
-import { EvalClient } from '../Signum.Eval/EvalClient'
 import { QuickLinkClient, QuickLinkContext, QuickLinkExplore } from '@framework/QuickLinkClient'
 import { UserAssetClient } from '../Signum.UserAssets/UserAssetClient'
 import { ImportComponent } from '@framework/ImportComponent'
@@ -51,7 +50,6 @@ export namespace MailingClient {
   
     ChangeLogClient.registerChangeLogModule("Signum.Mailing", () => import("./Changelog"));
   
-    EvalClient.Options.checkEvalFindOptions.push(EmailTemplateEntity.findOptions());
   
     options.routes.push({ path: "/asyncEmailSender/view", element: <ImportComponent onImport={() => import("./AsyncEmailSenderPage")} /> });
   

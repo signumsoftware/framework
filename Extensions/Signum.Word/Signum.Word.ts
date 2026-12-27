@@ -34,7 +34,7 @@ export interface WordModelEntity extends Entities.Entity {
 }
 
 export const WordTemplateEntity: Type<WordTemplateEntity> = new Type<WordTemplateEntity>("WordTemplate");
-export interface WordTemplateEntity extends Entities.Entity, UserAssets.IUserAssetEntity, Templating.IContainsQuery {
+export interface WordTemplateEntity extends Entities.Entity, UserAssets.IUserAssetEntity {
   Type: "WordTemplate";
   name: string;
   query: Basics.QueryEntity | null;
@@ -43,7 +43,6 @@ export interface WordTemplateEntity extends Entities.Entity, UserAssets.IUserAss
   groupResults: boolean;
   filters: Entities.MList<Queries.QueryFilterEmbedded>;
   orders: Entities.MList<Queries.QueryOrderEmbedded>;
-  applicable: Templating.TemplateApplicableEval | null;
   disableAuthorization: boolean;
   disableValidation: boolean;
   template: Entities.Lite<Files.FileEntity>;

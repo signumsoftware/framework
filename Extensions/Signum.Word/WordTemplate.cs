@@ -1,7 +1,6 @@
 using Signum.UserAssets;
 using Signum.Files;
 using Signum.Templating;
-using Signum.Eval;
 using Signum.UserAssets.Queries;
 using System.ComponentModel;
 using System.Xml.Linq;
@@ -10,7 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Signum.Word;
 
 [EntityKind(EntityKind.Main, EntityData.Master), PrimaryKey(typeof(Guid))]
-public class WordTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
+public class WordTemplateEntity : Entity, IUserAssetEntity
 {
     [UniqueIndex]
     [StringLengthValidator(Min = 3, Max = 200)]
@@ -31,9 +30,6 @@ public class WordTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
     [PreserveOrder]
     public MList<QueryOrderEmbedded> Orders { get; set; } = new MList<QueryOrderEmbedded>();
 
-    [BindParent]
-    public TemplateApplicableEval? Applicable { get; set; }
-
     public bool DisableAuthorization { get; set; }
 
     [Ignore]
@@ -50,21 +46,6 @@ public class WordTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
 
     [AutoExpressionField]
     public override string ToString() => As.Expression(() => Name);
-
-    public bool IsApplicable(Entity? entity)
-    {
-        if (Applicable == null)
-            return true;
-
-        try
-        {
-            return Applicable.Algorithm!.ApplicableUntyped(entity);
-        }
-        catch (Exception e)
-        {
-            throw new ApplicationException($"Error evaluating Applicable for WordTemplate '{Name}' with entity '{entity}': " + e.Message, e);
-        }
-    }
 
     public void ParseData(QueryDescription description)
     {
@@ -92,7 +73,6 @@ public class WordTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
             new XAttribute("GroupResults", GroupResults),
             Filters.IsNullOrEmpty() ? null! : new XElement("Filters", Filters.SelectWithRowId((f, rowId) => f.ToXml(ctx, rowId)).ToList()),
             Orders.IsNullOrEmpty() ? null! : new XElement("Orders", Orders.Select(o => o.ToXml(ctx)).ToList()),
-            Applicable?.Let(app => EvalXml.ToXml("Applicable", app)),
             ctx.RetrieveLite(Template).Let(t => t.ToXML("Template"))
         );
     }
@@ -116,8 +96,6 @@ public class WordTemplateEntity : Entity, IUserAssetEntity, IContainsQuery
         Filters.SynchronizeRowIds(element.Element("Filters")?.Elements().ToList(), (f, x, i) => f.FromXml(x, ctx, this, valuePr));
         Orders.Synchronize(element.Element("Orders")?.Elements().ToList(), (o, x) => o.FromXml(x, ctx));
 
-        Applicable = !EvalXml.HasScripts(element, "Applicable") ? null :
-            (Applicable ?? new TemplateApplicableEval()).Do(app => EvalXml.FromXml(element, "Applicable", app));
         if (Query != null)
             ParseData(ctx.GetQueryDescription(Query));
 

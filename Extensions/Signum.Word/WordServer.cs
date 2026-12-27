@@ -31,7 +31,7 @@ public static class WordServer
                 var wordTemplates = WordTemplateLogic.TemplatesByEntityType.Value.TryGetC(ep.entity.GetType());
                 if (wordTemplates != null)
                 {
-                    var applicable = wordTemplates.Where(a => a.IsApplicable(ep.entity));
+                    var applicable = wordTemplates.Where(a => WordTemplateLogic.IsApplicable(a, ep.entity));
                     if (applicable.HasItems())
                         ep.extension.Add("wordTemplates", applicable.Select(a => a.ToLite()).ToList());
                 }
