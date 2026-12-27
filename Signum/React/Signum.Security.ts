@@ -25,6 +25,7 @@ export namespace SecretMessage {
   export const StoredInPlainTextInTheDatabaseLeaveEmptyToKeepTheCurrentValue: MessageKey = new MessageKey("SecretMessage", "StoredInPlainTextInTheDatabaseLeaveEmptyToKeepTheCurrentValue");
   export const StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt: MessageKey = new MessageKey("SecretMessage", "StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt");
   export const Name: MessageKey = new MessageKey("SecretMessage", "Name");
+  export const NotSet: MessageKey = new MessageKey("SecretMessage", "NotSet");
 }
 
 export const SecretSource: EnumType<SecretSource> = new EnumType<SecretSource>("SecretSource");

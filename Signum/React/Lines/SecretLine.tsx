@@ -22,7 +22,8 @@ export interface SecretLineProps {
 export function SecretLine(p: SecretLineProps): React.ReactElement {
   const ctx = p.ctx;
   const forceUpdate = useForceUpdate();
-  const secret = ctx.value;
+  /** hasUnsafeValue is a virtual property written by the server (SignumServer.ConfigureSecretEmbedded): the secret itself is never sent */
+  const secret = ctx.value as SecretEmbedded & { hasUnsafeValue?: boolean };
   const plainText = secret.source == "UnsafePlainText";
   const sources: SecretSource[] = SecretLine.allowWritingUnsafePlainText || plainText ?
     ["ConfigurationKey", "VaultKey", "UnsafePlainText"] :
@@ -54,7 +55,7 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
         <div className="col-sm-8">
           {plainText ?
             <PasswordLine ctx={ctx.subCtx(s => s.unsafeValue, { formGroupStyle: "None" })} readOnly={!SecretLine.allowWritingUnsafePlainText}
-              valueHtmlAttributes={{ className: "border-danger text-danger", autoComplete: "new-password" }} /> :
+              valueHtmlAttributes={{ className: "border-danger text-danger", autoComplete: "new-password", placeholder: secret.hasUnsafeValue ? "••••••••" : SecretMessage.NotSet.niceToString() }} /> :
             <TextBoxLine ctx={ctx.subCtx(s => s.key, { formGroupStyle: "None" })} onChange={forceUpdate} valueHtmlAttributes={{ placeholder: SecretMessage.Name.niceToString() }} />
           }
         </div>

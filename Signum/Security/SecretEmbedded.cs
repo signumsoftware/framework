@@ -110,4 +110,6 @@ public enum SecretMessage
     StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt,
 
     Name,
+
+    NotSet,
 }
