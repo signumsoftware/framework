@@ -37,6 +37,16 @@ public static class SecretLogic
     /// </summary>
     public static bool AllowWritingUnsafePlainText = false;
 
+    /// <summary>
+    /// The entity types (with a table) that contain a <see cref="SecretEmbedded"/>, directly or in an embedded entity.
+    /// Filled from the schema when it is completed. A user needs to see one of them in the user interface to receive
+    /// the metadata of <see cref="SecretSource"/> and <see cref="SecretMessage"/>.
+    /// </summary>
+    public static HashSet<Type> TypesWithSecrets = new HashSet<Type>();
+
+    /// <summary>Whether the current user can see, in the user interface, any of the <see cref="TypesWithSecrets"/>.</summary>
+    public static bool CanViewTypesWithSecrets() => TypesWithSecrets.Any(t => Schema.Current.IsAllowed(t, inUserInterface: true) == null);
+
     static readonly Regex NameRegex = new Regex(@"^[A-Za-z0-9_\-]+$");
 
     public static bool IsValidName(string name) => NameRegex.IsMatch(name);
