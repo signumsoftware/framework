@@ -1,8 +1,9 @@
 import * as React from 'react'
 import { TypeContext } from '../TypeContext'
 import { useForceUpdate } from '../Hooks'
-import { SecretEmbedded, SecretMessage, SecretSource } from '../Signum.Security'
+import { SecretEmbedded, SecretMessage } from '../Signum.Security'
 import { EnumLine } from './EnumLine'
+import { FormGroup } from './FormGroup'
 import { TextBoxLine, PasswordLine } from './TextBoxLine'
 
 export interface SecretLineProps {
@@ -14,16 +15,14 @@ export interface SecretLineProps {
 }
 
 /**
- * Edits a SecretEmbedded: where the secret comes from and, depending on it, the optional instance name or the secret itself.
- * A secret in plain text is never sent by the server: the box is empty, and leaving it empty keeps the stored value.
+ * Edits a SecretEmbedded in one row: where the secret comes from and, next to it, the optional instance name or the secret itself.
+ * A secret in plain text is not protected (it is an ordinary column), so it is shown in red with a warning.
  */
 export function SecretLine(p: SecretLineProps): React.ReactElement {
   const ctx = p.ctx;
-  const sources: SecretSource[] = SecretLine.allowWritingUnsafePlainText || ctx.value.source == "UnsafePlainText" ?
-    ["ConfigurationKey", "VaultKey", "UnsafePlainText"] :
-    ["ConfigurationKey", "VaultKey"];
   const forceUpdate = useForceUpdate();
   const secret = ctx.value;
+  const plainText = secret.source == "UnsafePlainText";
 
   function handleSourceChange() {
     secret.value = null;
@@ -32,28 +31,34 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
   }
 
   const reference =
-    p.scope == null || secret.source == "UnsafePlainText" ? undefined :
-      secret.source == "ConfigurationKey" ? SecretMessage.ReadFromConfigurationKey0EnvironmentVariable1.niceToString(configurationKey(p.scope, secret.value, ":"), configurationKey(p.scope, secret.value, "__")) :
-        SecretMessage.ReadFromVaultSecret0.niceToString(p.scope + (secret.value ? "-" + secret.value : ""));
+    plainText ? <span className="text-danger">{SecretMessage.StoredInPlainTextInTheDatabaseAnyoneWhoCanReadThisEntityCanReadIt.niceToString()}</span> :
+      p.scope == null ? undefined :
+        secret.source == "ConfigurationKey" ? SecretMessage.ReadFromConfigurationKey0EnvironmentVariable1.niceToString(configurationKey(p.scope, secret.value, ":"), configurationKey(p.scope, secret.value, "__")) :
+          SecretMessage.ReadFromVaultSecret0.niceToString(p.scope + (secret.value ? "-" + secret.value : ""));
+
+  const helpText = p.helpText && reference ? <>{reference}<br />{p.helpText}</> : (reference ?? p.helpText);
+
+  const sourceCtx = ctx.subCtx(s => s.source, { formGroupStyle: "None" });
+  const valueCtx = ctx.subCtx(s => s.value, { formGroupStyle: "None" });
 
   return (
-    <div>
-      <EnumLine ctx={ctx.subCtx(s => s.source)} label={p.label ?? ctx.niceName()} helpText={p.helpText} optionItems={sources} onChange={handleSourceChange} />
-      {secret.source == "UnsafePlainText" ?
-        <PasswordLine ctx={ctx.subCtx(s => s.value)} label={ctx.niceName()} readOnly={!SecretLine.allowWritingUnsafePlainText}
-          helpText={SecretLine.allowWritingUnsafePlainText ? SecretMessage.StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue.niceToString() : SecretMessage.StoredInTheDatabase.niceToString()} /> :
-        <TextBoxLine ctx={ctx.subCtx(s => s.value)} label={SecretMessage.Name.niceToString()} helpText={reference} onChange={forceUpdate} />
-      }
-    </div>
+    <FormGroup ctx={ctx} label={p.label ?? ctx.niceName()} helpText={helpText}>
+      {() => <div className="row g-2">
+        <div className="col-sm-4">
+          <EnumLine ctx={sourceCtx} onChange={handleSourceChange} />
+        </div>
+        <div className="col-sm-8">
+          {plainText ?
+            <PasswordLine ctx={valueCtx} onChange={forceUpdate} valueHtmlAttributes={{ className: "border-danger text-danger", autoComplete: "new-password" }} /> :
+            <TextBoxLine ctx={valueCtx} onChange={forceUpdate} valueHtmlAttributes={{ placeholder: SecretMessage.Name.niceToString() }} />
+          }
+        </div>
+      </div>}
+    </FormGroup>
   );
 }
 
 /** ":" is the separator in IConfiguration (appsettings, user secrets); "__" replaces it in an environment variable or App Service setting. */
 function configurationKey(scope: string, name: string | null | undefined, separator: ":" | "__"): string {
   return ["Secrets", scope, ...(name ? [name] : [])].join(separator);
-}
-
-export namespace SecretLine {
-  /** Has to match SecretLogic.AllowWritingUnsafePlainText in the server, that is who enforces it. Only for development. */
-  export let allowWritingUnsafePlainText = false;
 }

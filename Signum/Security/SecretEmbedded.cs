@@ -42,7 +42,10 @@ public class SecretEmbedded : EmbeddedEntity
 
 public enum SecretSource
 {
-    /// <summary>The secret is stored in the database. Kept for existing data and local development.</summary>
+    /// <summary>
+    /// The secret is stored in the database and is not protected: it travels to the client and can be read with a query
+    /// by anyone who can read the entity. Kept for existing data and local development.
+    /// </summary>
     [Description("Plain text (unsafe)")]
     UnsafePlainText = 0,
 
@@ -75,9 +78,6 @@ public sealed class SecretScopeAttribute : Attribute
 
 public enum SecretMessage
 {
-    [Description("Writing secrets in plain text is not allowed. Use configuration or a vault")]
-    WritingSecretsInPlainTextIsNotAllowed,
-
     [Description("{0} can only contain letters, digits, '_' and '-'")]
     _0CanOnlyContainLettersDigitsUnderscoreAndHyphen,
 
@@ -87,11 +87,8 @@ public enum SecretMessage
     [Description("Read from vault secret {0}")]
     ReadFromVaultSecret0,
 
-    [Description("Stored in the database. Leave empty to keep the current value")]
-    StoredInTheDatabaseLeaveEmptyToKeepTheCurrentValue,
-
-    [Description("Stored in the database. Choose configuration or a vault to replace it")]
-    StoredInTheDatabase,
+    [Description("Stored in plain text in the database: anyone who can read this entity can read it. Use configuration or a vault")]
+    StoredInPlainTextInTheDatabaseAnyoneWhoCanReadThisEntityCanReadIt,
 
     Name,
 }
