@@ -105,6 +105,7 @@ public static class SignumServer
         ReflectionServer.RegisterLike(typeof(PaginationMode), () => UserHolder.Current != null);
         ReflectionServer.RegisterLike(typeof(AggregateFunction), () => UserHolder.Current != null);
         ReflectionServer.RegisterLike(typeof(PropertyOperation), () => UserHolder.Current != null);
+        ReflectionServer.RegisterLike(typeof(SecretSource), () => SecretLogic.CanViewTypesWithSecrets());
         ReflectionServer.OverrideIsNamespaceAllowed.Add(typeof(DayOfWeek).Namespace!, () => UserHolder.Current != null);
         ReflectionServer.OverrideIsNamespaceAllowed.Add(typeof(CollectionMessage).Namespace!, () => UserHolder.Current != null);
     }
