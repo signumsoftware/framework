@@ -29,18 +29,13 @@ public static class SecretLogic
 
     /// <summary>
     /// The entity types (with a table) that contain a <see cref="SecretEmbedded"/>, directly or in an embedded entity.
-    /// A user needs to see one of them in the user interface to receive the metadata of <see cref="SecretSource"/> and <see cref="SecretMessage"/>.
+    /// Filled from the schema when it is completed. A user needs to see one of them in the user interface to receive
+    /// the metadata of <see cref="SecretSource"/> and <see cref="SecretMessage"/>.
     /// </summary>
     public static HashSet<Type> TypesWithSecrets = new HashSet<Type>();
 
-    /// <summary>
-    /// Called by the logic that owns the entity. The application registers its own types, for example the
-    /// ApplicationConfigurationEntity that contains an AzureADConfigurationEmbedded.
-    /// </summary>
-    public static void RegisterTypeWithSecrets<T>() where T : Entity => TypesWithSecrets.Add(typeof(T));
-
     /// <summary>Whether the current user can see, in the user interface, any of the <see cref="TypesWithSecrets"/>.</summary>
-    public static bool CanViewTypesWithSecrets() => TypesWithSecrets.Any(t => Schema.Current.Tables.ContainsKey(t) && Schema.Current.IsAllowed(t, inUserInterface: true) == null);
+    public static bool CanViewTypesWithSecrets() => TypesWithSecrets.Any(t => Schema.Current.IsAllowed(t, inUserInterface: true) == null);
 
     static readonly Regex NameRegex = new Regex(@"^[A-Za-z0-9_\-]+$");
 
@@ -58,11 +53,7 @@ public static class SecretLogic
                 .Where(pr => pr.PropertyInfo != null && pr.PropertyInfo.PropertyType == typeof(SecretEmbedded))
                 .ToList();
 
-            var notRegistered = secrets.Select(pr => pr.RootType).Distinct().Where(t => !TypesWithSecrets.Contains(t)).ToList();
-
-            if (notRegistered.Any())
-                throw new InvalidOperationException($"The following types contain a {nameof(SecretEmbedded)} but are not registered:\n" +
-                    notRegistered.ToString(t => $"{nameof(SecretLogic)}.{nameof(RegisterTypeWithSecrets)}<{t.Name}>();", "\n"));
+            TypesWithSecrets.AddRange(secrets.Select(pr => pr.RootType));
 
             var withoutScope = secrets.Where(pr => !pr.PropertyInfo!.HasAttribute<SecretScopeAttribute>()).ToList();
 

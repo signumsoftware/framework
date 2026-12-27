@@ -11,7 +11,6 @@ public static class MailingMicrosoftGraphLogic
             return;
 
         SecretLogic.Start(sb);
-        SecretLogic.RegisterTypeWithSecrets<MicrosoftGraphEmailServiceEntity>();
 
         sb.Settings.AssertImplementedBy((EmailSenderConfigurationEntity o) => o.Service, typeof(MicrosoftGraphEmailServiceEntity));
 
