@@ -41,6 +41,7 @@ public static class RestApiKeyServer
                 // The key is not echoed: exceptions are logged to the database
                 var user = RestApiKeyLogic.RestApiKeyCache.Value.TryGetC(keys.Single())?.User.RetrieveAndRemember()
                     ?? throw new AuthenticationException("Could not authenticate with the API key.");
+                AuthLogic.CheckUserActive(user);
                 return new SignumAuthenticationResult { UserWithClaims = new UserWithClaims(user) };
             }
         }
