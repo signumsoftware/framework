@@ -16,7 +16,7 @@ export interface SecretLineProps {
 /**
  * Edits a SecretEmbedded in one row: where the secret comes from and, next to it, the optional key or the secret itself.
  * A secret in plain text is never sent by the server: the box is empty, and leaving it empty keeps the stored value.
- * It is shown in red, and can only be written if SecretLine.allowWritingUnsafePlainText.
+ * It is shown in red, and can only be written if SecretLine.Options.allowWritingUnsafePlainText.
  */
 export function SecretLine(p: SecretLineProps): React.ReactElement {
   const ctx = p.ctx;
@@ -25,7 +25,7 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
   const plainText = secret.source == "UnsafePlainText";
   /** The [SecretScope] of the property, sent by the server with the metadata: only to show the key that will be read */
   const scope = ctx.propertyRoute?.member?.secretScope;
-  const sources: SecretSource[] = SecretLine.allowWritingUnsafePlainText || plainText ?
+  const sources: SecretSource[] = SecretLine.Options.allowWritingUnsafePlainText || plainText ?
     ["ConfigurationKey", "VaultKey", "UnsafePlainText"] :
     ["ConfigurationKey", "VaultKey"];
 
@@ -52,7 +52,7 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
   }
 
   const reference =
-    plainText ? <span className="text-danger">{(SecretLine.allowWritingUnsafePlainText ? SecretMessage.StoredInPlainTextInTheDatabaseLeaveEmptyToKeepTheCurrentValue : SecretMessage.StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt).niceToString()}</span> :
+    plainText ? <span className="text-danger">{(SecretLine.Options.allowWritingUnsafePlainText ? SecretMessage.StoredInPlainTextInTheDatabaseLeaveEmptyToKeepTheCurrentValue : SecretMessage.StoredInPlainTextInTheDatabaseChooseConfigurationOrAVaultToReplaceIt).niceToString()}</span> :
       scope == null ? undefined :
         secret.source == "ConfigurationKey" ? SecretMessage.ReadFromConfigurationKey0EnvironmentVariable1.niceToString(configurationKey(scope, secret.key, ":"), configurationKey(scope, secret.key, "__")) :
           SecretMessage.ReadFromVaultSecret0.niceToString(scope + (secret.key ? "-" + secret.key : ""));
@@ -69,7 +69,7 @@ export function SecretLine(p: SecretLineProps): React.ReactElement {
         </div>
         <div className="col-sm-8">
           {plainText ?
-            <PasswordLine ctx={ctx.subCtx(s => s.unsafeValue, { formGroupStyle: "None" })} readOnly={!SecretLine.allowWritingUnsafePlainText} onChange={handleUnsafeValueChange}
+            <PasswordLine ctx={ctx.subCtx(s => s.unsafeValue, { formGroupStyle: "None" })} readOnly={!SecretLine.Options.allowWritingUnsafePlainText} onChange={handleUnsafeValueChange}
               extraButtons={() => secret.hasUnsafeValue && !ctx.readOnly ?
                 <button type="button" className="btn input-group-text sf-line-button sf-remove" title={SecretMessage.RemoveTheStoredSecret.niceToString()} onClick={handleRemove}>
                   <FontAwesomeIcon icon="xmark" aria-hidden />
@@ -90,5 +90,5 @@ function configurationKey(scope: string, name: string | null | undefined, separa
 
 export namespace SecretLine {
   /** Has to match SecretLogic.AllowWritingUnsafePlainText in the server, that is who enforces it. Only for development. */
-  export let allowWritingUnsafePlainText = false;
+  export const Options = { allowWritingUnsafePlainText: false };
 }
