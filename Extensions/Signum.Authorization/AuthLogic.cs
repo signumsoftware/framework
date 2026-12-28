@@ -1,5 +1,6 @@
 using Signum.API.Filters;
 using Signum.Authorization.AuthToken;
+using Signum.Authorization.LoginAttempt;
 using Signum.Authorization.Rules;
 using Signum.Utilities.DataStructures;
 using Signum.Utilities.Reflection;
@@ -154,7 +155,8 @@ public static class AuthLogic
         sb.Schema.EntityEvents<RoleEntity>().Saving += Schema_Saving;
         UserGraph.Register();
 
-
+        //Always on: without it failed logins are neither recorded nor delayed
+        LoginAttemptLogic.Start(sb);
     }
 
     private static void OnLogin_UpdateUserCulture(UserEntity user, string loginMethod)
