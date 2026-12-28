@@ -87,9 +87,9 @@ public static class SecretLogic
             return null;
 
         if (secret.Source == SecretSource.UnsafePlainText)
-            return secret.Value;
+            return secret.UnsafeValue;
 
-        var name = secret.Value.DefaultToNull();
+        var name = secret.Key.DefaultToNull();
 
         if (name != null && !IsValidName(name))
             throw new InvalidOperationException($"'{name}' is not a valid secret name for {pi.DeclaringType!.Name}.{pi.Name}");

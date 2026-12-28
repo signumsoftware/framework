@@ -48,7 +48,7 @@ export default function AzureADConfiguration(p: { ctx: TypeContext<AzureADConfig
         </div>
       }
 
-      <SecretLine ctx={ctx.subCtx(n => n.clientSecret)} scope="AzureAD" helpText="Required for Microsoft Graph, not for Azure Log-in" />
+      <SecretLine ctx={ctx.subCtx(n => n.clientSecret)} helpText="Required for Microsoft Graph, not for Azure Log-in" />
 
       <div className="row my-2">
         <div className="col-sm-10 offset-sm-2">

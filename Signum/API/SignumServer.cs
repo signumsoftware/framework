@@ -100,6 +100,15 @@ public static class SignumServer
         SecretLogic.Configuration ??= wsb.WebApplication.Configuration;
         ConfigureSecretEmbedded();
 
+        //The scope is fixed in code and not secret: the client shows the configuration key / vault secret that will be read
+        ReflectionServer.PropertyRouteExtension += (mi, pr) =>
+        {
+            if (pr.PropertyInfo?.PropertyType == typeof(SecretEmbedded) && pr.PropertyInfo.GetCustomAttribute<SecretScopeAttribute>() is { } scope)
+                mi.Extension.Add("secretScope", scope.Scope);
+
+            return mi;
+        };
+
         ReflectionServer.RegisterLike(typeof(ValidationMessage), () => UserHolder.Current != null);
         ReflectionServer.RegisterLike(typeof(SearchMessage), () => UserHolder.Current != null);
         ReflectionServer.RegisterLike(typeof(PaginationMode), () => UserHolder.Current != null);
@@ -150,14 +159,16 @@ public static class SignumServer
     /// <summary>
     /// A secret in plain text is write-only for the API: it is never sent to the client, and receiving it empty keeps the stored value.
     /// Writing a new one (a value, or switching the source to plain text) needs SecretLogic.AllowWritingUnsafePlainText.
-    /// The name of a configuration or vault reference is not secret and travels normally.
+    /// SecretEmbedded.Key, the name of a configuration or vault reference, is not secret and travels normally.
+    /// The client receives the virtual property hasUnsafeValue instead, to show whether a plain text secret is stored,
+    /// and sends it as false to remove the stored secret (allowed without SecretLogic.AllowWritingUnsafePlainText).
     /// </summary>
     static void ConfigureSecretEmbedded()
     {
-        var piValue = ReflectionTools.GetPropertyInfo((SecretEmbedded s) => s.Value);
+        var piValue = ReflectionTools.GetPropertyInfo((SecretEmbedded s) => s.UnsafeValue);
         var piSource = ReflectionTools.GetPropertyInfo((SecretEmbedded s) => s.Source);
         var pcs = WebEntityJsonConverterFactory.GetPropertyConverters(typeof(SecretEmbedded));
-        var pc = pcs.GetOrThrow("value");
+        var pc = pcs.GetOrThrow("unsafeValue");
 
         pcs.GetOrThrow("source").CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
         {
@@ -178,15 +189,33 @@ public static class SignumServer
             secret.Source = source;
         };
 
-        pc.CustomWriteJsonProperty = (writer, ctx) =>
-        {
-            var secret = (SecretEmbedded)ctx.Entity;
-            if (secret.Source == SecretSource.UnsafePlainText)
-                return;
+        pc.CustomWriteJsonProperty = (writer, ctx) => { }; //Never sent
 
-            writer.WritePropertyName(ctx.LowerCaseName);
-            writer.WriteStringValue(secret.Value);
-        };
+        pcs.Add("hasUnsafeValue", new PropertyConverter
+        {
+            AvoidValidate = true,
+            CustomWriteJsonProperty = (Utf8JsonWriter writer, WriteJsonPropertyContext ctx) =>
+            {
+                writer.WritePropertyName("hasUnsafeValue");
+                writer.WriteBooleanValue(((SecretEmbedded)ctx.Entity).UnsafeValue.HasText());
+            },
+            CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
+            {
+                //The value is a single token (true, false or null) already read: nothing to skip, and Skip() throws on a streamed body
+                if (reader.TokenType != JsonTokenType.False)
+                    return;
+
+                var secret = (SecretEmbedded)ctx.Entity;
+                if (secret.UnsafeValue == null)
+                    return;
+
+                var sm = EntityJsonContext.CurrentSerializationPath!.CurrentSerializationMetadata();
+
+                WebEntityJsonConverterFactory.AssertCanWrite(ctx.ParentPropertyRoute.Add(piValue), ctx.Entity, sm);
+
+                secret.UnsafeValue = null;
+            },
+        });
 
         pc.CustomReadJsonProperty = (ref Utf8JsonReader reader, ReadJsonPropertyContext ctx) =>
         {
@@ -198,16 +227,13 @@ public static class SignumServer
 
             var secret = (SecretEmbedded)ctx.Entity;
 
-            if (secret.Source == SecretSource.UnsafePlainText)
-            {
-                if (string.IsNullOrEmpty(value))
-                    return;
+            if (string.IsNullOrEmpty(value))
+                return; //Keeps the stored value: PreSaving removes it when the source is not plain text
 
-                if (!SecretLogic.AllowWritingUnsafePlainText)
-                    throw new ApplicationException(SecretMessage.WritingSecretsInPlainTextIsNotAllowed.NiceToString());
-            }
+            if (!SecretLogic.AllowWritingUnsafePlainText)
+                throw new ApplicationException(SecretMessage.WritingSecretsInPlainTextIsNotAllowed.NiceToString());
 
-            secret.Value = value.DefaultToNull();
+            secret.UnsafeValue = value;
         };
     }
 }

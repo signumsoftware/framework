@@ -1,1 +1,4 @@
-﻿
+﻿export interface SecretEmbedded {
+  /** Written by the server instead of unsafeValue, that is never sent. Sending false removes the stored secret. */
+  hasUnsafeValue?: boolean;
+}
