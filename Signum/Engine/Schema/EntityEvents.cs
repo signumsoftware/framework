@@ -434,6 +434,13 @@ public class FilterQueryResult<T> : IFilterQueryResult where T : Entity
     public readonly Expression<Func<T, bool>> InDatabaseExpresson;
     public readonly Func<T, bool>? InMemoryFunction;
 
+    /// <summary>
+    /// Optional. Called for every entity that came out of a query as its root with this filter applied, so the owner
+    /// of the filter can write down on the entity what passing the filter proves, instead of evaluating it again.
+    /// Not called for entities loaded through a reference, nor for the shared instances of a cache.
+    /// </summary>
+    public Action<T>? PassedFilter;
+
     LambdaExpression IFilterQueryResult.InDatabaseExpression { get { return this.InDatabaseExpresson; } }
 }
 

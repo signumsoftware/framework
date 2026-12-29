@@ -367,7 +367,10 @@ public class Schema : IImplementationsFinder
         
         return new FilterQueryResult<T>(
             a => one!.InDatabaseExpresson.Evaluate(a) && two.InDatabaseExpresson.Evaluate(a),
-            a => one!.InMemoryFunction!(a) && two!.InMemoryFunction!(a));
+            a => one!.InMemoryFunction!(a) && two!.InMemoryFunction!(a))
+        {
+            PassedFilter = one.PassedFilter + two.PassedFilter,
+        };
     }
 
     public Func<T, bool> GetInMemoryFilter<T>(bool userInterface)

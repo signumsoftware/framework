@@ -176,7 +176,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
             if (retrieved == null)
                 throw new EntityNotFoundException(typeof(T), id);
 
-            return retrieved;
+            return MarkPassedFilter(retrieved);
         }
     }
 
@@ -226,7 +226,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
             if (retrieved == null)
                 throw new EntityNotFoundException(typeof(T), id);
 
-            return retrieved;
+            return MarkPassedFilter(retrieved);
         }
     }
 
@@ -252,6 +252,30 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
         var args = FilterQueryArgs.FromQuery(withFilter == null ? Database.Query<T>() : Database.Query<T>().Where(withFilter));
 
         return Schema.Current.OnFilterQuery<T>(args);
+    }
+
+    /// <summary>
+    /// For entities that have just come out of a filtered query as its ROOT: lets the filter write down on the entity
+    /// what passing it proves (see <see cref="FilterQueryResult{T}.PassedFilter"/>).
+    /// Never for entities that were loaded through a reference, nobody filtered those.
+    /// </summary>
+    static T MarkPassedFilter<T>(T entity) where T : Entity
+    {
+        GetFilterQuery<T>(withFilter: null)?.PassedFilter?.Invoke(entity);
+        return entity;
+    }
+
+    static List<T> MarkPassedFilter<T>(List<T> entities) where T : Entity
+    {
+        if (entities.Count == 0)
+            return entities;
+
+        var passed = GetFilterQuery<T>(withFilter: null)?.PassedFilter;
+        if (passed != null)
+            foreach (var e in entities)
+                passed(e);
+
+        return entities;
     }
 
     public static Entity Retrieve(Type type, PrimaryKey id, int? partitionId = null)
@@ -593,7 +617,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     }
                 }
 
-                return Database.Query<T>().ToList();
+                return MarkPassedFilter(Database.Query<T>().ToList());
             }
         }
         catch (Exception e)
@@ -632,7 +656,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     }
                 }
 
-                return await Database.Query<T>().ToListAsync(token);
+                return MarkPassedFilter(await Database.Query<T>().ToListAsync(token));
             }
         }
         catch (Exception e)
@@ -830,9 +854,9 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
         }
 
         if (message == null)
-            return ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters)
+            return MarkPassedFilter(ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters)
                 .SelectMany(gr => Database.Query<T>().Where(a => gr.Contains(a.Id)))
-                .ToList();
+                .ToList());
         else
         {
             SafeConsole.WriteLineColor(ConsoleColor.Cyan, message == "auto" ? "Retriving " + typeof(T).Name : message);
@@ -844,7 +868,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                 result.AddRange(Database.Query<T>().Where(a => gr.Contains(a.Id)));
             });
 
-            return result;
+            return MarkPassedFilter(result);
         }
     }
 
@@ -929,7 +953,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
 
         var task = await Task.WhenAll(tasks);
 
-        return task.SelectMany(list => list).ToList();
+        return MarkPassedFilter(task.SelectMany(list => list).ToList());
     }
 
     public static List<Entity> RetrieveList(Type type, List<PrimaryKey> ids, string? message = null)

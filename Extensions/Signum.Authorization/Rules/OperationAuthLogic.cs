@@ -49,7 +49,6 @@ public static class OperationAuthLogic
         sb.Schema.EntityEvents<TypeConditionSymbol>().PreDeleteSqlSync += condition => TypeConditionRuleSync.DeletedTypeCondition<RuleOperationConditionEntity>(rt => rt.Conditions, mle => mle.Element.Is(condition));
 
 
-        TypeAuthLogic.HasTypeConditionInOperations = RequiresTypeConditionForOperations;
     }
 
     static ResetLazy<ConcurrentDictionary<(Lite<RoleEntity> role, Type type), bool>> TypeConditionsPerType;

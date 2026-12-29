@@ -395,8 +395,12 @@ public static class TypeConditionLogic
 
         var d = (Dictionary<TypeConditionSymbol, bool>?)entity._TypeConditions;
 
-        if(d == null)
-            entity.FillTypeConditions(); //Fishy, but happens if you request an operation after saving but before commiting. 
+        if (d != null && d.TryGetValue(typeCodition, out var known))
+            return known;
+
+        //Not known: the entity was not the root of a filtered query (loaded through a reference, retrieved with the
+        //filter disabled, or just saved and not commited yet), so the database is asked
+        entity.FillTypeConditions(including: typeCodition);
 
         d = (Dictionary<TypeConditionSymbol, bool>?)entity._TypeConditions!;
 

@@ -2,6 +2,7 @@ using Signum.Authorization.Rules;
 using Signum.Utilities.Reflection;
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 
 namespace Signum.Authorization;
@@ -131,16 +132,26 @@ public static partial class TypeAuthLogic
         return Expression.Lambda<Func<T, PrimaryKey?, IDictionary?>>(newDic, [entity, rowId]);
     }
 
-    static List<TypeConditionSymbol>? TypeConditionsForBinding(Type type)
+    // How the value of a type condition is known for an entity in memory, in order (TypeConditionLogic.InTypeCondition):
+    //   1. The condition has an in-memory version: it is evaluated, for the current user. Cached types only have these,
+    //      their instances are shared between users and nothing is written on them.
+    //   2. It is in Entity._TypeConditions, written when the entity was retrieved:
+    //      a. Proven by the filter: the entity came out of Database.Retrieve / RetrieveAll / RetrieveList as the root
+    //         of the filtered query, and passing the WHERE settles the value (ProvenByFilter). No extra SQL.
+    //      b. Calculated in the query (the binding below), for the conditions the filter does not settle.
+    //   3. Otherwise it is asked to the database on demand (FillTypeConditions). This is the case of an entity that
+    //      was loaded through a reference: nobody filtered it, so nothing can be assumed about it.
+    // There is no case where a check is answered without knowing the value of the conditions.
+
+    /// <summary>The type conditions of the rule that can only be answered by the database.</summary>
+    static List<TypeConditionSymbol>? SqlOnlyConditions(Type type)
     {
         if (!AuthLogic.IsEnabled || ExecutionMode.InGlobal)
             return null;
 
         var tac = GetAllowed(type);
 
-        var role = RoleEntity.Current;
-
-        if (TrivialTypeGetUI(tac).HasValue && !HasTypeConditionInProperties(role, type) && !HasTypeConditionInOperations(role, type))
+        if (tac.ConditionRules.Count == 0)
             return null;
 
         return tac.ConditionRules.SelectMany(a => a.TypeConditions).Distinct()
@@ -148,28 +159,93 @@ public static partial class TypeAuthLogic
             .ToList();
     }
 
-
-    public static TypeAllowedBasic? TrivialTypeGetUI(WithConditions<TypeAllowed> tac)
+    /// <summary>
+    /// The type conditions that the retrieving query has to calculate: the ones that can only be answered by the database
+    /// and that passing the filter does not settle.
+    /// </summary>
+    static List<TypeConditionSymbol>? TypeConditionsForBinding(Type type)
     {
-        var conditions = tac.ConditionRules.Where(a => a.Allowed != TypeAllowed.None).Select(a => a.Allowed.GetUI()).ToHashSet();
+        var sqlOnly = SqlOnlyConditions(type);
 
-        if (tac.Fallback != TypeAllowed.None)
-            conditions.Add(tac.Fallback.GetUI());
+        if (sqlOnly.IsNullOrEmpty())
+            return sqlOnly;
 
-        if (conditions.Count > 1)
-            return null;
+        var proven = ProvenByFilter(GetAllowed(type), FilterRequested(type), ExecutionMode.InUserInterface);
 
-        if (conditions.Count == 0)
-            return TypeAllowedBasic.None;
-        else if (conditions.Count == 1)
-            return conditions.SingleEx();
-        else
-            return null;
+        return sqlOnly.Where(cond => !proven.ContainsKey(cond)).ToList();
     }
 
-    public static Func<Lite<RoleEntity>, Type, bool> HasTypeConditionInProperties = (role, t) => false;
+    /// <summary>What the query filter asks for when the type is queried now.</summary>
+    static TypeAllowedBasic FilterRequested(Type type) => type == IsWriting ? TypeAllowedBasic.Write : TypeAllowedBasic.Read;
 
-    public static Func<Lite<RoleEntity>, Type, bool> HasTypeConditionInOperations = (role, t) => false;
+    static readonly ConcurrentDictionary<(WithConditions<TypeAllowed> tac, TypeAllowedBasic requested, bool inUserInterface), FrozenDictionary<TypeConditionSymbol, bool>> provenByFilter = new();
+
+    /// <summary>
+    /// The type conditions whose value is settled for an entity that has passed the filter of the rule.
+    /// Example: with fallback None and Mine -> Write, an entity that passes is Mine. With Mine -> Read and Sent -> Read
+    /// it is one of the two, so nothing is settled.
+    /// Calculated by trying every combination of values: a condition is settled if it has the same value in all the
+    /// combinations that pass. Conditions that depend on each other only make the result more conservative.
+    /// </summary>
+    public static FrozenDictionary<TypeConditionSymbol, bool> ProvenByFilter(WithConditions<TypeAllowed> tac, TypeAllowedBasic requested, bool inUserInterface)
+    {
+        return provenByFilter.GetOrAdd((tac, requested, inUserInterface), key =>
+        {
+            var conditions = key.tac.ConditionRules.SelectMany(a => a.TypeConditions).Distinct().ToList();
+
+            if (conditions.Count == 0 || conditions.Count > 12) //4096 combinations
+                return FrozenDictionary<TypeConditionSymbol, bool>.Empty;
+
+            var rules = key.tac.ConditionRules.Select(cr => (
+                mask: cr.TypeConditions.Sum(tc => 1 << conditions.IndexOf(tc)),
+                passes: cr.Allowed.Get(key.inUserInterface) >= key.requested)).ToList();
+
+            var fallbackPasses = key.tac.Fallback.Get(key.inUserInterface) >= key.requested;
+
+            int alwaysTrue = ~0, alwaysFalse = ~0;
+            bool any = false;
+
+            for (int values = 0; values < (1 << conditions.Count); values++)
+            {
+                bool passes = fallbackPasses;
+                for (int i = rules.Count - 1; i >= 0; i--) //The last rule that applies wins
+                {
+                    if ((values & rules[i].mask) == rules[i].mask)
+                    {
+                        passes = rules[i].passes;
+                        break;
+                    }
+                }
+
+                if (passes)
+                {
+                    any = true;
+                    alwaysTrue &= values;
+                    alwaysFalse &= ~values;
+                }
+            }
+
+            if (!any)
+                return FrozenDictionary<TypeConditionSymbol, bool>.Empty;
+
+            return conditions
+                .Select((tc, i) => (tc, isTrue: (alwaysTrue & (1 << i)) != 0, isFalse: (alwaysFalse & (1 << i)) != 0))
+                .Where(a => a.isTrue || a.isFalse)
+                .ToFrozenDictionary(a => a.tc, a => a.isTrue);
+        });
+    }
+
+    /// <summary>Writes on the entity the values of type conditions that are known, keeping the ones it already has.</summary>
+    static void AddKnownTypeConditions(Entity entity, IEnumerable<KeyValuePair<TypeConditionSymbol, bool>> known)
+    {
+        var dic = (Dictionary<TypeConditionSymbol, bool>?)entity._TypeConditions;
+
+        if (dic == null)
+            entity._TypeConditions = dic = new Dictionary<TypeConditionSymbol, bool>();
+
+        foreach (var kvp in known)
+            dic[kvp.Key] = kvp.Value;
+    }
 
 
     public static void AssertStarted(SchemaBuilder sb)
@@ -197,7 +273,7 @@ public static partial class TypeAuthLogic
 
             var min = access.MinDB();
             var max = access.MaxDB();
-            if (requested <= min && TypeConditionsForBinding(ident.GetType()).IsNullOrEmpty())
+            if (requested <= min && SqlOnlyConditions(ident.GetType()).IsNullOrEmpty())
                 return;
 
             if (max < requested)

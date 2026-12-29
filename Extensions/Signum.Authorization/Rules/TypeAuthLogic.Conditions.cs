@@ -122,7 +122,7 @@ public static partial class TypeAuthLogic
 
                 foreach (var gr in groups)
                 {
-                    var tcs = TypeConditionsForBinding(gr.Key);
+                    var tcs = SqlOnlyConditions(gr.Key);
 
                     if(tcs != null)
                     {
@@ -150,18 +150,27 @@ public static partial class TypeAuthLogic
 
             foreach (var e in gr)
             {
-                e._TypeConditions = list.GetOrThrow(e.Id);
+                AddKnownTypeConditions(e, (Dictionary<TypeConditionSymbol, bool>)list.GetOrThrow(e.Id)!);
             }
         }
     }
 
-    public static void FillTypeConditions(this Entity e, bool force = false)
+    /// <summary>
+    /// Asks the database for the type conditions of the entity that can not be evaluated in memory and are not known yet.
+    /// </summary>
+    /// <param name="force">Ask again for the ones that are known (the entity has changed).</param>
+    /// <param name="including">A type condition to ask for even if the rule of the type does not use it.</param>
+    public static void FillTypeConditions(this Entity e, bool force = false, TypeConditionSymbol? including = null)
     {
-        if (e._TypeConditions != null && !force)
-            return;
+        var tcs = SqlOnlyConditions(e.GetType()) ?? new List<TypeConditionSymbol>();
 
-        var tcs = TypeConditionsForBinding(e.GetType());
-        if (tcs != null)
+        if (including is not null && !tcs.Contains(including))
+            tcs.Add(including);
+
+        if (!force && e._TypeConditions is Dictionary<TypeConditionSymbol, bool> known)
+            tcs.RemoveAll(known.ContainsKey);
+
+        if (tcs.Count > 0)
             giFillTypeConditionsImp.GetInvoker(e.GetType())(new[] { e }, tcs);
     }
 
@@ -248,15 +257,9 @@ public static partial class TypeAuthLogic
         if (max < allowed)
             return false;
 
-        if (entity.Modified != ModifiedState.Sealed)
-        {
-            var role = RoleEntity.Current;
-            if (TrivialTypeGetUI(tac).HasValue && !HasTypeConditionInProperties(role, entity.GetType()) && !HasTypeConditionInOperations(role, entity.GetType()))
-            {
-                return allowed <= max;
-            }
-        }
-
+        //No shortcut here: being in memory does not mean that the entity has passed the filter (cached types and
+        //entities loaded through a reference do not go through it), so the conditions are always evaluated.
+        //InTypeCondition already knows them in the common cases, see the comment in TypeConditionsForBinding.
         foreach (var cond in tac.ConditionRules.Reverse())
         {
             if (cond.TypeConditions.All(tc => entity.InTypeCondition(tc)))
@@ -364,9 +367,17 @@ public static partial class TypeAuthLogic
                 return null;
         }
 
+        //Only the ones that can not be evaluated in memory are worth writing down
+        var proven = ProvenByFilter(GetAllowed(typeof(T)), tab, ui)
+            .Where(kvp => !TypeConditionLogic.HasInMemoryCondition(typeof(T), kvp.Key))
+            .ToList();
+
         return new FilterQueryResult<T>(
             Expression.Lambda<Func<T, bool>>(body, e),
-            e => e.IsAllowedFor(tab, ui, args));
+            e => e.IsAllowedFor(tab, ui, args))
+        {
+            PassedFilter = proven.Count == 0 ? null : entity => AddKnownTypeConditions(entity, proven),
+        };
     }
 
     private static void AssertMinimum<T>(bool ui) where T : Entity

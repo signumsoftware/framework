@@ -46,7 +46,6 @@ public static class PropertyAuthLogic
         sb.Schema.EntityEvents<TypeConditionSymbol>().PreDeleteSqlSync += condition => TypeConditionRuleSync.DeletedTypeCondition<RulePropertyConditionEntity>(rt => rt.Conditions, mle => mle.Element.Is(condition));
 
         QueryToken.IsValueHidden = QueryToken_IsValueHidden;
-        TypeAuthLogic.HasTypeConditionInProperties = RequiresTypeConditionForProperties;
 
 
         AuthLogic.ExportToXml += cache.ExportXml;
@@ -443,21 +442,16 @@ public static class PropertyAuthLogic
         if (entity.IsNew)
             return Build(taac.ToPropertyAllowed().Max(), a => a.Max());
 
-        var trivial = TypeAuthLogic.TrivialTypeGetUI(taac);
-        if (trivial != null && !PropertyAuthLogic.RequiresTypeConditionForProperties(role, type))
-            return Build(trivial.Value.ToPropertyAllowed(), a => a.CandidatesAssuming(taac).Distinct().SingleEx());
-
+        //No shortcut here: the entity can be one that nobody filtered (loaded through a reference of the entity
+        //that is being serialized), so it is not assumed to be visible and every rule is evaluated, also the None ones.
         for (int i = taac.ConditionRules.Count - 1; i >= 0; i--)
         {
             var rule = taac.ConditionRules[i];
 
-            if (rule.Allowed != TypeAllowed.None || entity.Modified == ModifiedState.Sealed)
+            if (rule.TypeConditions.All(tc => entity.InTypeCondition(tc)))
             {
-                if (rule.TypeConditions.All(tc => entity.InTypeCondition(tc)))
-                {
-                    var index = i;
-                    return Build(rule.Allowed.GetUI().ToPropertyAllowed(), a => a.ConditionRules[index].Allowed);
-                }
+                var index = i;
+                return Build(rule.Allowed.GetUI().ToPropertyAllowed(), a => a.ConditionRules[index].Allowed);
             }
         }
 
