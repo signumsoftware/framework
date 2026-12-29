@@ -64,17 +64,20 @@ class TypeCache : AuthCache<RuleTypeEntity, TypeAllowedRule, TypeEntity, Type, W
     }
     protected override WithConditions<TypeAllowed> Merge(Type key, Lite<RoleEntity> role, IEnumerable<KeyValuePair<Lite<RoleEntity>, WithConditions<TypeAllowed>>> baseValues)
     {
-        var name = key.Name;
-        var strategy = AuthLogic.GetMergeStrategy(role);
+        return MergeTypeRules(AuthLogic.GetMergeStrategy(role), baseValues.Select(kvp => kvp.Value));
+    }
 
-        var values = baseValues.Select((kvp,i) =>
+    /// <summary>The rule of a role for a type, from the rules of the roles it inherits from. Without database, so it can be unit tested.</summary>
+    internal static WithConditions<TypeAllowed> MergeTypeRules(MergeStrategy strategy, IEnumerable<WithConditions<TypeAllowed>> baseValues)
+    {
+        var values = baseValues.Select(value =>
         {
             //var hasPrima = TypeAuthLogic.HasTypeConditionInOperations(role, key) ||
-            //     TypeAuthLogic.HasTypeConditionInProperties(role, key);  
-            var hasPrima = !kvp.Value.IsSimplest(); //Heuristic without using cyclic dependency between operations (or properties) and types
+            //     TypeAuthLogic.HasTypeConditionInProperties(role, key);
+            var hasPrima = !value.IsSimplest(); //Heuristic without using cyclic dependency between operations (or properties) and types
 
-            return kvp.Value.WithPrima(hasPrima);
-           
+            return value.WithPrima(hasPrima);
+
         }).ToList();
 
         var result = strategy == MergeStrategy.Union ? 

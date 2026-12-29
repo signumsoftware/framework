@@ -33,7 +33,7 @@ The model is a small shop with three types, and each **role** is one way of conf
 |---|---|
 | `Signum.Canary` | Entities and type conditions (`ShopEntities`, `CanaryLogic`), roles, users and rows (`CanaryCatalog`), `AuthRules.xml` (roles and rules), loader, starter |
 | `Signum.Canary.Server` | Minimal ASP.NET host. `dotnet run -- load` generates the database and loads the data |
-| `Signum.Canary.Test` | xUnit v3. Starts the host in process on a random local port, generates the database, logs in every user and attacks |
+| `Signum.Canary.Test` | xUnit v3. Starts the host in process on a random local port, generates the database, logs in every user and attacks. `Unit` has tests of pure authorization logic that need no host (the merge of the type rules of inherited roles) |
 
 ## Run
 
