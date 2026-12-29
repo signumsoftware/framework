@@ -382,12 +382,12 @@ public static class QueryUtils
         QueryToken? result = SubToken(null, qd, options, firstPart);
 
         if (result == null)
-            throw new FormatException("Column '{0}' not found on query {1}".FormatWith(firstPart, QueryUtils.GetKey(qd.QueryName)));
+            throw new TokenNotFoundException("Column '{0}' not found on query {1}".FormatWith(firstPart, QueryUtils.GetKey(qd.QueryName)));
 
         foreach (var part in parts.Skip(1))
         {
             var newResult = SubToken(result, qd, options, part);
-            result = newResult ?? throw new FormatException("Token with key '{0}' not found on token '{1}' of query {2}".FormatWith(part, result.FullKey(), QueryUtils.GetKey(qd.QueryName)));
+            result = newResult ?? throw new TokenNotFoundException("Token with key '{0}' not found on token '{1}' of query {2}".FormatWith(part, result.FullKey(), QueryUtils.GetKey(qd.QueryName)));
         }
 
         return result;
@@ -730,4 +730,14 @@ public enum SubTokensOptions
     All = CanAggregate | CanAnyAll | CanElement | 
         CanOperation | CanToArray | CanSnippet | 
         CanManual | CanTimeSeries | CanNested,
+}
+
+/// <summary>
+/// A query token (a column, or a sub-token of it) does not exist for the current user: it never existed, or it is
+/// hidden from him. Both get the same message, so the answer does not tell which. It is a mistake of who asks,
+/// not of the application.
+/// </summary>
+public class TokenNotFoundException : FormatException
+{
+    public TokenNotFoundException(string message) : base(message) { }
 }

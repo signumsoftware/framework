@@ -513,9 +513,10 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                 }
 
                 if (modelType == null)
-                    return Database.Query<T>().Where(a => a.Id == id).Select(a => a.ToLite()).FirstEx().Model!;
+                    return (Database.Query<T>().Where(a => a.Id == id).Select(a => a.ToLite()).FirstOrDefault() ?? throw new EntityNotFoundException(typeof(T), id)).Model!;
 
-                return Database.Query<T>().Where(a => a.Id == id).Select(a => a.ToLite(modelType)).FirstEx().Model!;
+                //Not found (or filtered out) is an answer, not an error of the application
+                return (Database.Query<T>().Where(a => a.Id == id).Select(a => a.ToLite(modelType)).FirstOrDefault() ?? throw new EntityNotFoundException(typeof(T), id)).Model!;
             }
         }
         catch (Exception e)
@@ -552,7 +553,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     }
                 }
 
-                return await Database.Query<T>().Where(a => a.Id == id).Select(a => a.ToString()).FirstAsync(token);
+                return await Database.Query<T>().Where(a => a.Id == id).Select(a => a.ToString()).FirstOrDefaultAsync(token) ?? throw new EntityNotFoundException(typeof(T), id);
             }
         }
         catch (Exception e)

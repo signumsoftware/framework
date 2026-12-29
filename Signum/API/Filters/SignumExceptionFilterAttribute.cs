@@ -156,6 +156,11 @@ public class SignumExceptionFilterAttribute : IAsyncResourceFilter
         if (type == typeof(IntegrityCheckException))
             return HttpStatusCode.BadRequest;
 
+        //The client asked for a query token that does not exist for the user: hidden columns and columns that never
+        //existed get the same answer
+        if (type == typeof(Signum.DynamicQuery.TokenNotFoundException))
+            return HttpStatusCode.BadRequest;
+
         return HttpStatusCode.InternalServerError;
     }
 
