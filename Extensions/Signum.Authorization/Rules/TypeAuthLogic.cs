@@ -114,12 +114,18 @@ public static partial class TypeAuthLogic
                 if (conditions == null || conditions.IsEmpty())
                     return (e, rowId) => (IDictionary?)null;
 
-                return GetTypeConditionsDictionary<T>(conditions);
+                //The root of Database.Retrieve / RetrieveAll / RetrieveList has passed the filter: what that proves
+                //is written as a constant. Any other entity (a reference, a projection) gets everything calculated.
+                var proven = Database.ConsumeRootFilteredByQuery(typeof(T)) && !queryFilterDisabled.Value ?
+                    ProvenByFilter(GetAllowed(typeof(T)), FilterRequested(typeof(T)), ExecutionMode.InUserInterface) :
+                    FrozenDictionary<TypeConditionSymbol, bool>.Empty;
+
+                return GetTypeConditionsDictionary<T>(conditions, proven);
             },
             (e, rowId, ret) => null);
     }
 
-    private static Expression<Func<T, PrimaryKey?, IDictionary?>> GetTypeConditionsDictionary<T>(List<TypeConditionSymbol> conditions) where T : Entity
+    private static Expression<Func<T, PrimaryKey?, IDictionary?>> GetTypeConditionsDictionary<T>(List<TypeConditionSymbol> conditions, FrozenDictionary<TypeConditionSymbol, bool>? proven = null) where T : Entity
     {
         var entity = Expression.Parameter(typeof(T));
         var rowId = Expression.Parameter(typeof(PrimaryKey?));
@@ -127,24 +133,29 @@ public static partial class TypeAuthLogic
         var miAdd = type.GetMethod("Add")!;
         var newDic = Expression.ListInit(Expression.New(type),
             conditions.Select(c => Expression.ElementInit(miAdd, Expression.Constant(c),
+                proven != null && proven.TryGetValue(c, out var value) ? Expression.Constant(value) :
                 Expression.Invoke(TypeConditionLogic.GetCondition(typeof(T), c, null), entity))));
 
         return Expression.Lambda<Func<T, PrimaryKey?, IDictionary?>>(newDic, [entity, rowId]);
     }
 
-    // How the value of a type condition is known for an entity in memory, in order (TypeConditionLogic.InTypeCondition):
-    //   1. The condition has an in-memory version: it is evaluated, for the current user. Cached types only have these,
-    //      their instances are shared between users and nothing is written on them.
-    //   2. It is in Entity._TypeConditions, written when the entity was retrieved:
-    //      a. Proven by the filter: the entity came out of Database.Retrieve / RetrieveAll / RetrieveList as the root
-    //         of the filtered query, and passing the WHERE settles the value (ProvenByFilter). No extra SQL.
-    //      b. Calculated in the query (the binding below), for the conditions the filter does not settle.
-    //   3. Otherwise it is asked to the database on demand (FillTypeConditions). This is the case of an entity that
-    //      was loaded through a reference: nobody filtered it, so nothing can be assumed about it.
-    // There is no case where a check is answered without knowing the value of the conditions.
+    // How the value of a type condition is known for an entity in memory (TypeConditionLogic.InTypeCondition):
+    //   1. The condition has an in-memory version: it is evaluated, for the current user. Cached types only have these
+    //      (their instances are shared between users), and it is the way for parts that are never retrieved alone:
+    //      p => p.GetParentEntity<Parent>().InCondition(condition).
+    //   2. Otherwise it is in Entity._TypeConditions, written by the query that retrieves the entity:
+    //      a. as a constant, if the entity is the root of Database.Retrieve / RetrieveAll / RetrieveList and passing
+    //         the filter settles the value (ProvenByFilter): no extra SQL.
+    //      b. calculated in the same query in any other case: an entity loaded through a reference of another one
+    //         has not passed any filter, so nothing is assumed about it.
+    // With this, every entity is asserted when it is retrieved (EntityEventsGlobal_Retrieved) and no check is
+    // answered without knowing the value of the conditions.
 
-    /// <summary>The type conditions of the rule that can only be answered by the database.</summary>
-    static List<TypeConditionSymbol>? SqlOnlyConditions(Type type)
+    /// <summary>
+    /// The type conditions that the retrieving query has to write in Entity._TypeConditions: the ones of the rule that
+    /// can not be evaluated in memory.
+    /// </summary>
+    static List<TypeConditionSymbol>? TypeConditionsForBinding(Type type)
     {
         if (!AuthLogic.IsEnabled || ExecutionMode.InGlobal)
             return null;
@@ -157,22 +168,6 @@ public static partial class TypeAuthLogic
         return tac.ConditionRules.SelectMany(a => a.TypeConditions).Distinct()
             .Where(cond => !TypeConditionLogic.HasInMemoryCondition(type, cond))
             .ToList();
-    }
-
-    /// <summary>
-    /// The type conditions that the retrieving query has to calculate: the ones that can only be answered by the database
-    /// and that passing the filter does not settle.
-    /// </summary>
-    static List<TypeConditionSymbol>? TypeConditionsForBinding(Type type)
-    {
-        var sqlOnly = SqlOnlyConditions(type);
-
-        if (sqlOnly.IsNullOrEmpty())
-            return sqlOnly;
-
-        var proven = ProvenByFilter(GetAllowed(type), FilterRequested(type), ExecutionMode.InUserInterface);
-
-        return sqlOnly.Where(cond => !proven.ContainsKey(cond)).ToList();
     }
 
     /// <summary>What the query filter asks for when the type is queried now.</summary>
@@ -235,18 +230,6 @@ public static partial class TypeAuthLogic
         });
     }
 
-    /// <summary>Writes on the entity the values of type conditions that are known, keeping the ones it already has.</summary>
-    static void AddKnownTypeConditions(Entity entity, IEnumerable<KeyValuePair<TypeConditionSymbol, bool>> known)
-    {
-        var dic = (Dictionary<TypeConditionSymbol, bool>?)entity._TypeConditions;
-
-        if (dic == null)
-            entity._TypeConditions = dic = new Dictionary<TypeConditionSymbol, bool>();
-
-        foreach (var kvp in known)
-            dic[kvp.Key] = kvp.Value;
-    }
-
 
     public static void AssertStarted(SchemaBuilder sb)
     {
@@ -273,7 +256,7 @@ public static partial class TypeAuthLogic
 
             var min = access.MinDB();
             var max = access.MaxDB();
-            if (requested <= min && SqlOnlyConditions(ident.GetType()).IsNullOrEmpty())
+            if (requested <= min && TypeConditionsForBinding(ident.GetType()).IsNullOrEmpty())
                 return;
 
             if (max < requested)
@@ -295,6 +278,21 @@ public static partial class TypeAuthLogic
         TypeAllowedBasic access = GetAllowed(type).MaxDB();
         if (access < TypeAllowedBasic.Read)
             throw new UnauthorizedAccessException(AuthMessage.NotAuthorizedToRetrieve0.NiceToString().FormatWith(type.NicePluralName()));
+
+        //Every entity that is retrieved has to be allowed, also the ones that come through a reference of another
+        //entity: nobody filtered those. It is cheap, the type conditions are in memory or in Entity._TypeConditions.
+        //The developer has to design the type conditions so that what an entity holds is visible when the entity is.
+        if (!AuthLogic.IsEnabled || ExecutionMode.InGlobal || queryFilterDisabled.Value)
+            return;
+
+        //The caller is going to filter these in memory and discard the ones that are not allowed (cached types)
+        if (Database.IsRootFilteredInMemory(type))
+            return;
+
+        var ui = ExecutionMode.InUserInterface;
+        if (!((IEntity)ident).IsAllowedFor(TypeAllowedBasic.Read, ui, null!)) //IEntity: the overload that uses the real type
+            throw new UnauthorizedAccessException(AuthMessage.NotAuthorizedTo0The1WithId2.NiceToString().FormatWith(
+                TypeAllowedBasic.Read.NiceToString(), type.NiceName(), ident.Id) + (ui ? " in user interface" : null));
     }
 
     public static TypeRulePack GetTypeRules(Lite<RoleEntity> role)

@@ -112,5 +112,40 @@ public static class Expectations
 
     /// <summary>Every marker in the whole database that the user may receive.</summary>
     public static HashSet<string> AllowedMarkers(CanaryUser? user) =>
-        CanaryLogic.Types.SelectMany(t => VisibleMarkers(user, t)).ToHashSet();
+        CanaryLogic.Types.SelectMany(t => VisibleMarkers(user, t)).Concat(ReferenceTexts(user)).ToHashSet();
+
+    // Two rules of the Framework about what a visible entity points to, as its author states them:
+    //
+    // 1. The TEXT of a referenced row is visible. A reference (a lite, or an entity column of a query) shows the
+    //    ToString of the row it points to, also when the user can not open that row: type conditions are not
+    //    applied to references. What stays hidden is everything else of the row.
+    //    A property rule still counts: if the user may not see the property that ToString returns, the text is not his.
+    //
+    // 2. A HELD entity has to be visible. An entity that holds another one in full (Order.Customer) can only be
+    //    retrieved if the held entity is allowed too, otherwise the retrieval is refused: it is up to the developer
+    //    to design type conditions where this does not happen. The row is still listed by queries.
+
+    static IEnumerable<string> ReferenceTexts(CanaryUser? user)
+    {
+        string? Text(CanaryRow referenced, string toStringField) =>
+            For(user, referenced.Type).SeesField(referenced, toStringField) ? referenced.Marker(toStringField) : null;
+
+        return VisibleRows(user, typeof(OrderEntity)).SelectMany(order => new[]
+        {
+            Text(CanaryCatalog.Products.SingleEx(p => p.Id == order.Product), nameof(ProductEntity.Name)),
+            Text(CanaryCatalog.Customers.SingleEx(c => c.Id == order.Customer), nameof(CustomerEntity.Name)),
+        }).NotNull();
+    }
+
+    /// <summary>The user sees the row and every entity that the row holds in full (rule 2).</summary>
+    public static bool CanRetrieve(CanaryUser? user, CanaryRow row)
+    {
+        if (!For(user, row.Type).Sees(user, row))
+            return false;
+
+        if (row.Type == typeof(OrderEntity))
+            return For(user, typeof(CustomerEntity)).Sees(user, CanaryCatalog.Customers.SingleEx(c => c.Id == row.Customer));
+
+        return true;
+    }
 }

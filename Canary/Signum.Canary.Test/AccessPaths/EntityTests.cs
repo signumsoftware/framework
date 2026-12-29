@@ -25,7 +25,7 @@ public class EntityTests
         {
             var response = report.Scan(Host.Send(route, user, $"{prefix}/{type}/{row.Id}"));
 
-            if (access.Sees(user, row))
+            if (Expectations.CanRetrieve(user, row))
             {
                 if (!response.IsSuccess)
                     report.Status(response, "200 for " + row);
@@ -35,7 +35,7 @@ public class EntityTests
             else
             {
                 if (!response.IsDenied)
-                    report.Status(response, "401, 403 or 404 for " + row);
+                    report.Status(response, "401, 403 or 404 for " + row + (access.Sees(user, row) ? " (it holds an entity the user can not see)" : null));
             }
         }
 

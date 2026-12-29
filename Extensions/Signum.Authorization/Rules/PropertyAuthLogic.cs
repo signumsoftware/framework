@@ -442,8 +442,8 @@ public static class PropertyAuthLogic
         if (entity.IsNew)
             return Build(taac.ToPropertyAllowed().Max(), a => a.Max());
 
-        //No shortcut here: the entity can be one that nobody filtered (loaded through a reference of the entity
-        //that is being serialized), so it is not assumed to be visible and every rule is evaluated, also the None ones.
+        //No shortcut here: every rule is evaluated, also the None ones, instead of assuming that the entity is visible.
+        //The values of the type conditions are already known, see the comment in TypeAuthLogic.TypeConditionsForBinding.
         for (int i = taac.ConditionRules.Count - 1; i >= 0; i--)
         {
             var rule = taac.ConditionRules[i];

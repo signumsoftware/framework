@@ -260,14 +260,18 @@ class RealRetriever : IRetriever
         var currentlyModifiableRetrieved = modifiablePostRetrieving.ToHashSet(ReferenceEqualityComparer<Modifiable>.Default);
         var ctx = new PostRetrievingContext();
         foreach (var entity in currentlyRetrieved)
-        {
             entity.PostRetrieving(ctx);
-            Schema.Current.OnRetrieved(entity, ctx);
-            entityCache.Add(entity);
-        }
 
         foreach (var embedded in currentlyModifiableRetrieved)
             embedded.PostRetrieving(ctx);
+
+        //After every PostRetrieving, so the handlers (authorization) see the graph complete: an in-memory
+        //type condition of a part can ask its parent, and the parent is bound in PostRetrieving
+        foreach (var entity in currentlyRetrieved)
+        {
+            Schema.Current.OnRetrieved(entity, ctx);
+            entityCache.Add(entity);
+        }
 
         ModifiedState ms = ModifiedState;
         foreach (var entity in currentlyRetrieved)

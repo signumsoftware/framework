@@ -157,7 +157,8 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     {
                         result = r.Request<T>(id)!;
 
-                        r.CompleteAll();
+                        using (RootFilteredInMemory(typeof(T), filter != null))
+                            r.CompleteAll();
                     }
 
                     if (filter != null && !filter.InMemoryFunction!(result))
@@ -169,14 +170,14 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
 
 
 
-            T? retrieved = (partitionId != null ? Database.Query<T>().SingleOrDefaultEx(a => a.Id == id && a.PartitionId == partitionId) : null);
+            T? retrieved = (partitionId != null ? RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultEx(a => a.Id == id && a.PartitionId == partitionId)) : null);
 
-            retrieved ??= Database.Query<T>().SingleOrDefaultEx(a => a.Id == id);
+            retrieved ??= RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultEx(a => a.Id == id));
 
             if (retrieved == null)
                 throw new EntityNotFoundException(typeof(T), id);
 
-            return MarkPassedFilter(retrieved);
+            return retrieved;
         }
     }
 
@@ -209,7 +210,8 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     {
                         result = r.Request<T>(id)!;
 
-                        await r.CompleteAllAsync(token);
+                        using (RootFilteredInMemory(typeof(T), filter != null))
+                            await r.CompleteAllAsync(token);
                     }
 
                     if (filter != null && !filter.InMemoryFunction!(result))
@@ -219,14 +221,14 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                 }
             }
 
-            T? retrieved = (partitionId != null ? await Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id && a.PartitionId == partitionId) : null);
+            T? retrieved = (partitionId != null ? await RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id && a.PartitionId == partitionId)) : null);
 
-            retrieved ??= await Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id);
+            retrieved ??= await RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id));
 
             if (retrieved == null)
                 throw new EntityNotFoundException(typeof(T), id);
 
-            return MarkPassedFilter(retrieved);
+            return retrieved;
         }
     }
 
@@ -254,29 +256,65 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
         return Schema.Current.OnFilterQuery<T>(args);
     }
 
+    #region Root of a retrieval
+    // Database.Retrieve / RetrieveAll / RetrieveList know something that a plain query does not: the entities they
+    // return are the ROOT of a query of their type with the query filter applied (or are filtered in memory right after,
+    // for cached types). The owner of the filter (authorization) can use it to not calculate again what the filter
+    // already proves. Entities loaded through a reference of the root are never in this case.
+
+    sealed class RootRetrieval(Type type, bool filteredInMemory)
+    {
+        public readonly Type Type = type;
+        public readonly bool FilteredInMemory = filteredInMemory;
+        public bool Consumed;
+    }
+
+    static readonly Variable<RootRetrieval?> rootRetrieval = Statics.ThreadVariable<RootRetrieval?>("rootRetrieval");
+
+    static IDisposable SetRootRetrieval(RootRetrieval? root)
+    {
+        var old = rootRetrieval.Value;
+        rootRetrieval.Value = root;
+        return new Disposable(() => rootRetrieval.Value = old);
+    }
+
+    /// <summary>Executes a query whose result are entities of the type, as the root of a filtered query.</summary>
+    static R RootFilteredByQuery<R>(Type type, Func<R> query)
+    {
+        //Inside a retriever the entities are references of another entity, not roots
+        using (SetRootRetrieval(EntityCache.HasRetriever ? null : new RootRetrieval(type, filteredInMemory: false)))
+            return query();
+    }
+
+    static IDisposable? RootFilteredInMemory(Type type, bool hasFilter)
+    {
+        return hasFilter ? SetRootRetrieval(new RootRetrieval(type, filteredInMemory: true)) : null;
+    }
+
     /// <summary>
-    /// For entities that have just come out of a filtered query as its ROOT: lets the filter write down on the entity
-    /// what passing it proves (see <see cref="FilterQueryResult{T}.PassedFilter"/>).
-    /// Never for entities that were loaded through a reference, nobody filtered those.
+    /// True if the entity of this type that the query being translated returns is the root of Database.Retrieve /
+    /// RetrieveAll / RetrieveList, so it will have passed the query filter. Only true once: the next entity of
+    /// the type that a query on this thread projects is not the root any more.
     /// </summary>
-    static T MarkPassedFilter<T>(T entity) where T : Entity
+    public static bool ConsumeRootFilteredByQuery(Type type)
     {
-        GetFilterQuery<T>(withFilter: null)?.PassedFilter?.Invoke(entity);
-        return entity;
+        var root = rootRetrieval.Value;
+        if (root == null || root.FilteredInMemory || root.Consumed || root.Type != type)
+            return false;
+
+        root.Consumed = true;
+        return true;
     }
 
-    static List<T> MarkPassedFilter<T>(List<T> entities) where T : Entity
+    /// <summary>
+    /// True if the entities of this type that are being retrieved now (from a cache) are going to be filtered in
+    /// memory by Database.Retrieve / RetrieveAll / RetrieveList, that discards the ones that do not pass.
+    /// </summary>
+    public static bool IsRootFilteredInMemory(Type type)
     {
-        if (entities.Count == 0)
-            return entities;
-
-        var passed = GetFilterQuery<T>(withFilter: null)?.PassedFilter;
-        if (passed != null)
-            foreach (var e in entities)
-                passed(e);
-
-        return entities;
+        return rootRetrieval.Value is { FilteredInMemory: true } root && root.Type == type;
     }
+    #endregion
 
     public static Entity Retrieve(Type type, PrimaryKey id, int? partitionId = null)
     {
@@ -607,7 +645,8 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                         {
                             result = cc.GetAllIds().Select(id => r.Request<T>(id)!).ToList();
 
-                            r.CompleteAll();
+                            using (RootFilteredInMemory(typeof(T), filter != null))
+                                r.CompleteAll();
                         }
 
                         if (filter != null)
@@ -617,7 +656,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     }
                 }
 
-                return MarkPassedFilter(Database.Query<T>().ToList());
+                return RootFilteredByQuery(typeof(T), () => Database.Query<T>().ToList());
             }
         }
         catch (Exception e)
@@ -646,7 +685,8 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                         {
                             result = cc.GetAllIds().Select(id => r.Request<T>(id)!).ToList();
 
-                            await r.CompleteAllAsync(token);
+                            using (RootFilteredInMemory(typeof(T), filter != null))
+                                await r.CompleteAllAsync(token);
                         }
 
                         if (filter != null)
@@ -656,7 +696,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     }
                 }
 
-                return MarkPassedFilter(await Database.Query<T>().ToListAsync(token));
+                return await RootFilteredByQuery(typeof(T), () => Database.Query<T>().ToListAsync(token));
             }
         }
         catch (Exception e)
@@ -843,7 +883,8 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                 {
                     result = ids.Select(id => rr.Request<T>(id)!).ToList();
 
-                    rr.CompleteAll();
+                    using (RootFilteredInMemory(typeof(T), filter != null))
+                        rr.CompleteAll();
                 }
 
                 if (filter != null)
@@ -854,9 +895,9 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
         }
 
         if (message == null)
-            return MarkPassedFilter(ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters)
-                .SelectMany(gr => Database.Query<T>().Where(a => gr.Contains(a.Id)))
-                .ToList());
+            return ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters)
+                .SelectMany(gr => RootFilteredByQuery(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToList()))
+                .ToList();
         else
         {
             SafeConsole.WriteLineColor(ConsoleColor.Cyan, message == "auto" ? "Retriving " + typeof(T).Name : message);
@@ -865,10 +906,10 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
             var groups = ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters).ToList();
             groups.ProgressForeach(gr => gr.Length.ToString(), gr =>
             {
-                result.AddRange(Database.Query<T>().Where(a => gr.Contains(a.Id)));
+                result.AddRange(RootFilteredByQuery(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToList()));
             });
 
-            return MarkPassedFilter(result);
+            return result;
         }
     }
 
@@ -937,7 +978,8 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                 {
                     result = ids.Select(id => rr.Request<T>(id)!).ToList();
 
-                    await rr.CompleteAllAsync(token);
+                    using (RootFilteredInMemory(typeof(T), filter != null))
+                        await rr.CompleteAllAsync(token);
                 }
 
                 if (filter != null)
@@ -948,12 +990,12 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
         }
 
         var tasks = ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters)
-            .Select(gr => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToListAsync(token))
+            .Select(gr => RootFilteredByQuery(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToListAsync(token)))
             .ToList();
 
         var task = await Task.WhenAll(tasks);
 
-        return MarkPassedFilter(task.SelectMany(list => list).ToList());
+        return task.SelectMany(list => list).ToList();
     }
 
     public static List<Entity> RetrieveList(Type type, List<PrimaryKey> ids, string? message = null)
