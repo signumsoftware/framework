@@ -1,0 +1,14 @@
+<Solution>
+  <Project Path="../Extensions/Signum.Authorization/Signum.Authorization.csproj" />
+  <Project Path="../Extensions/Signum.Caching/Signum.Caching.csproj" />
+  <Project Path="../Extensions/Signum.Files/Signum.Files.csproj" />
+  <Project Path="../Extensions/Signum.Map/Signum.Map.csproj" />
+  <Project Path="../Extensions/Signum.Migrations/Signum.Migrations.csproj" />
+  <Project Path="../Extensions/Signum.Omnibox/Signum.Omnibox.csproj" />
+  <Project Path="../Extensions/Signum.UserAssets/Signum.UserAssets.csproj" />
+  <Project Path="../Signum.Utilities/Signum.Utilities.csproj" />
+  <Project Path="../Signum/Signum.csproj" />
+  <Project Path="Signum.Canary.Server/Signum.Canary.Server.csproj" />
+  <Project Path="Signum.Canary.Test/Signum.Canary.Test.csproj" />
+  <Project Path="Signum.Canary/Signum.Canary.csproj" />
+</Solution>
