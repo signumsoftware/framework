@@ -20,6 +20,7 @@ The model is a small shop with three types, and each **role** is one way of conf
 | `Reader`, `DBReadUINone`, `DBWriteUINone`, `Writer` | the same value on the three types |
 | `StateReader` | type conditions on the entity, by state: active products, sent orders |
 | `OwnReader` | type conditions on the entity, by user: own orders, managed customers |
+| `OwnWriter` | type conditions on the entity for writing: own orders `Write`, the rest `None` |
 | `OrderOnly` | orders `Read`, customers `None` |
 | `SensitiveByState` | type conditions only for a property: `SupplierInfo` of active products, `InternalComment` of sent orders |
 | `ToStringHidden` | the property that `ToString` returns (`Name`, `Order.Reference`) `None` in visible types |

@@ -35,9 +35,6 @@ public static class PropertyAuthLogic
         PropertyRoute.SetIsAllowedCallback(pp => pp.CanBeAllowedFor(PropertyAllowed.Read));
 
 
-        TypeConditionsPerType = sb.GlobalLazy(() => new ConcurrentDictionary<(Lite<RoleEntity> role, Type type), bool>(),
-            new InvalidateWith(typeof(RulePropertyEntity), typeof(RulePropertyConditionEntity)));
-
         AuthLogic.HasRuleOverridesEvent += role => cache.HasRealOverrides(role);
 
         sb.Schema.Synchronizing += rep => TypeConditionRuleSync.NotDefinedTypeCondition<RulePropertyConditionEntity>(rep, rt => rt.Conditions, rtc => rtc.RuleProperty.Entity.Resource.RootType, rtc => rtc.RuleProperty.Entity.Role);
@@ -105,28 +102,6 @@ public static class PropertyAuthLogic
         return FilterQueryArgs.FromQuery(Database.Query<T>());
     }
 
-    static ResetLazy<ConcurrentDictionary<(Lite<RoleEntity> role, Type type), bool>> TypeConditionsPerType;
-    static bool RequiresTypeConditionForProperties(Lite<RoleEntity> role, Type type)
-    {
-        return TypeConditionsPerType.Value.GetOrAdd((role, type), e =>
-        {
-            var taac = TypeAuthLogic.GetAllowed(e.role, e.type);
-            if (taac.ConditionRules.IsEmpty())
-                return false;
-
-            var def = taac.ToPropertyAllowed();
-
-            return PropertyRoute.GenerateRoutes(e.type).Any(pr => {
-
-                var paac = cache.GetAllowed(e.role, pr);
-
-                if (paac.Equals(def))
-                    return false;
-
-                return paac.CandidatesAssuming(taac).Distinct().Count() > 1; //If for all the type rules that are visible the property has the same value, we don't need the type conditions
-            });
-        });
-    }
 
     static TypeConditionNode DiffNodes(this WithConditions<PropertyAllowed> propertyAllowed, WithConditions<PropertyAllowed> typeAllowed)
     {

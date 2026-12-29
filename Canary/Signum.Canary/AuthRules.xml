@@ -8,6 +8,7 @@
     <Role Name="Operator" Contains="" />
     <Role Name="OrderOnly" Contains="" />
     <Role Name="OwnReader" Contains="" />
+    <Role Name="OwnWriter" Contains="" />
     <Role Name="Reader" Contains="" />
     <Role Name="SensitiveByState" Contains="" />
     <Role Name="StateReader" Contains="" />
@@ -32,6 +33,7 @@
     </Role>
     <Role Name="OrderOnly" />
     <Role Name="OwnReader" />
+    <Role Name="OwnWriter" />
     <Role Name="Reader" />
     <Role Name="SensitiveByState" />
     <Role Name="StateReader" />
@@ -62,6 +64,11 @@
       <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
     </Role>
     <Role Name="OwnReader">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="OwnWriter">
       <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
       <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
       <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
@@ -100,6 +107,7 @@
     <Role Name="Operator" />
     <Role Name="OrderOnly" />
     <Role Name="OwnReader" />
+    <Role Name="OwnWriter" />
     <Role Name="Reader" />
     <Role Name="SensitiveByState">
       <Property Resource="Order|InternalComment" Allowed="None">
@@ -125,6 +133,7 @@
     <Role Name="Operator" />
     <Role Name="OrderOnly" />
     <Role Name="OwnReader" />
+    <Role Name="OwnWriter" />
     <Role Name="Reader" />
     <Role Name="SensitiveByState" />
     <Role Name="StateReader" />
@@ -166,6 +175,14 @@
       <Type Resource="FileType" Allowed="Read" />
       <Type Resource="Order" Allowed="None">
         <Condition Name="CanaryTypeCondition.UserEntities" Allowed="Read" />
+      </Type>
+      <Type Resource="Product" Allowed="Read" />
+    </Role>
+    <Role Name="OwnWriter">
+      <Type Resource="Customer" Allowed="Read" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="None">
+        <Condition Name="CanaryTypeCondition.UserEntities" Allowed="Write" />
       </Type>
       <Type Resource="Product" Allowed="Read" />
     </Role>

@@ -63,6 +63,9 @@ public static class Expectations
                     customer ? Access.Rows((u, r) => r.Managers.Contains(u.UserName)) :
                     Access.Everything;
 
+            case CanaryRoles.OwnWriter: //Has no order of its own in the catalog: the operation tests create them
+                return order ? Access.Rows((u, r) => r.Owner == u.UserName) : Access.Everything;
+
             case CanaryRoles.OrderOnly:
                 return customer ? Access.Nothing : Access.Everything;
 
@@ -90,6 +93,7 @@ public static class Expectations
     {
         CanaryRoles.Admin or CanaryRoles.Writer => true,
         CanaryRoles.Operator => type == typeof(OrderEntity) && own, //Reads everything, operates only its own orders
+        CanaryRoles.OwnWriter => type == typeof(OrderEntity) && own, //Sees and operates only its own orders
         _ => false, //Read only roles, roles without access and no session
     };
 

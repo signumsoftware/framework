@@ -32,9 +32,6 @@ public static class OperationAuthLogic
 
         cache = new OperationCache(sb);
 
-        TypeConditionsPerType = sb.GlobalLazy(() => new ConcurrentDictionary<(Lite<RoleEntity> role, Type type), bool>(),
-            new InvalidateWith(typeof(RuleOperationEntity), typeof(RuleOperationConditionEntity), typeof(RuleTypeEntity), typeof(RuleTypeConditionEntity)));
-
 
 
         AuthLogic.ExportToXml += cache.ExportXml;
@@ -51,23 +48,6 @@ public static class OperationAuthLogic
 
     }
 
-    static ResetLazy<ConcurrentDictionary<(Lite<RoleEntity> role, Type type), bool>> TypeConditionsPerType;
-    static bool RequiresTypeConditionForOperations(Lite<RoleEntity> role, Type type)
-    {
-        return TypeConditionsPerType.Value.GetOrAdd((role, type), e =>
-        {
-            var taac = TypeAuthLogic.GetAllowed(e.role, e.type);
-            if (taac.ConditionRules.IsEmpty())
-                return false;
-
-            return OperationLogic.GetAllOperationInfos(type).Any(op => {
-
-                var paac = cache.GetAllowed(e.role, (op.OperationSymbol, type));
-
-                return paac.CandidatesAssuming(taac, inUserInterface: false).Distinct().Count() > 1; //If for all the type rules that are visible the property has the same value, we don't need the type conditions
-            });
-        });
-    }
 
     public static T SetMaxAutomaticUpgrade<T>(this T operation, OperationAllowed allowed) where T : IOperation
     {
@@ -107,15 +87,9 @@ public static class OperationAuthLogic
         if (entity == null || entity.IsNew)
             return oa.Max().ToBoolean(inUserInterface);
 
-        if(!RequiresTypeConditionForOperations(RoleEntity.Current, entityType))
-        {
-            var ta = TypeAuthLogic.GetAllowed(entityType);
-
-            var single = oa.CandidatesAssuming(ta, inUserInterface).Distinct().SingleEx();
-
-            return single.ToBoolean(inUserInterface);
-        }
-
+        //No shortcut here: the conditions are always evaluated on the entity, instead of assuming that an entity in
+        //memory is in one of the rules that are not None. Their values are already known, see the comment in
+        //TypeAuthLogic.TypeConditionsForBinding.
         return giAllowOperation.GetInvoker(entity.GetType())(entity, oa, inUserInterface);
     }
 

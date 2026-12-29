@@ -21,6 +21,8 @@ public static class CanaryRoles
     /// has to work (the rules of Customer are not applied to the join), but the customer must not be serialized.
     /// </summary>
     public const string OrderOnly = "OrderOnly";
+    /// <summary>Type conditions on the entity for writing: own orders Write, the rest of the orders None. Products and customers Read.</summary>
+    public const string OwnWriter = "OwnWriter";
     /// <summary>Type conditions only for a property: everything Read, but SupplierInfo only of active products and InternalComment only of sent orders.</summary>
     public const string SensitiveByState = "SensitiveByState";
     /// <summary>A hidden property in a visible type: everything Read, but the property that ToString returns (Name, Order.Reference) None.</summary>
@@ -35,7 +37,7 @@ public static class CanaryRoles
     /// <summary>Everything allowed.</summary>
     public const string Admin = "Admin";
 
-    public static readonly string[] All = [Reader, DBReadUINone, DBWriteUINone, StateReader, OwnReader, OrderOnly, SensitiveByState, ToStringHidden, Operator, Nobody, Writer, Admin];
+    public static readonly string[] All = [Reader, DBReadUINone, DBWriteUINone, StateReader, OwnReader, OwnWriter, OrderOnly, SensitiveByState, ToStringHidden, Operator, Nobody, Writer, Admin];
 }
 
 public record CanaryUser(string UserName, string Role)
@@ -59,6 +61,8 @@ public static class CanaryUsers
         new("stateReader", CanaryRoles.StateReader),
         new(Owner1, CanaryRoles.OwnReader),
         new(Owner2, CanaryRoles.OwnReader),
+        new("ownWriter1", CanaryRoles.OwnWriter),
+        new("ownWriter2", CanaryRoles.OwnWriter),
         new("orderOnly", CanaryRoles.OrderOnly),
         new("sensitiveByState", CanaryRoles.SensitiveByState),
         new("toStringHidden", CanaryRoles.ToStringHidden),
