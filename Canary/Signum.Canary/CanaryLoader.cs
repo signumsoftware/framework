@@ -1,4 +1,3 @@
-using Signum.Canary.GridB;
 using System.Globalization;
 
 namespace Signum.Canary;
@@ -6,13 +5,13 @@ namespace Signum.Canary;
 public static class CanaryLoader
 {
     /// <summary>
-    /// Loads roles, users, tenants, rules and six rows per canary type in an empty database.
+    /// Loads roles, users, rules and the rows of the catalog in an empty database.
     /// </summary>
     /// <param name="userPassword">Password of every user. Not stored anywhere: the caller generates it (tests) or reads it from user secrets.</param>
     public static void Load(string? userPassword)
     {
         using (AuthLogic.Disable())
-        using (OperationLogic.AllowSave(new[] { typeof(RoleEntity), typeof(UserEntity), typeof(TenantEntity), typeof(CultureInfoEntity) }.Concat(CanaryLogic.Types.Select(a => a.Type)).ToList()))
+        using (OperationLogic.AllowSave(new[] { typeof(RoleEntity), typeof(UserEntity), typeof(CultureInfoEntity) }.Concat(CanaryLogic.Types.Select(a => a.Type)).ToList()))
         {
             var en = new CultureInfoEntity(CultureInfo.GetCultureInfo("en")).Save();
 
@@ -30,7 +29,7 @@ public static class CanaryLoader
                 State = UserState.Active,
             }.Save();
 
-            var users = CanaryUsers.All.ToDictionary(u => u, u => new UserEntity
+            var users = CanaryUsers.All.ToDictionary(u => u.UserName, u => new UserEntity
             {
                 UserName = u.UserName,
                 PasswordHash = userPassword == null ? null : PasswordEncoding.HashPassword(u.UserName, userPassword),
@@ -39,46 +38,41 @@ public static class CanaryLoader
                 State = UserState.Active,
             }.Save().ToLite());
 
-            var tenants = CanaryUsers.Tenants.ToDictionary(t => t, t =>
-            {
-                var tenant = new TenantEntity
-                {
-                    Name = "Tenant" + t,
-                    Members = users.Where(u => u.Key.Tenant == t).Select(u => u.Value).ToMList(),
-                }.Save();
-
-                AssertId(tenant, t);
-
-                return tenant.ToLite();
-            });
-
             CanaryRules.Load();
 
-            foreach (var type in CanaryLogic.Types)
+            var products = CanaryCatalog.Products.ToDictionary(row => row.Id, row => Save(row, new ProductEntity
             {
-                foreach (var row in CanaryCatalog.Rows(type.Type))
+                State = row.Active ? ProductState.Active : ProductState.Discontinued,
+            }).ToLite());
+
+            var customers = CanaryCatalog.Customers.ToDictionary(row => row.Id, row => Save(row, new CustomerEntity
+            {
+                AccountManagers = row.Managers.Select(m => users[m]).ToMList(),
+            }));
+
+            foreach (var row in CanaryCatalog.Orders)
+            {
+                Save(row, new OrderEntity
                 {
-                    var entity = (CanaryEntity)Activator.CreateInstance(type.Type)!;
-                    entity.Name = row.Marker(nameof(CanaryEntity.Name));
-                    entity.Secret = row.Marker(nameof(CanaryEntity.Secret));
-                    entity.Owner = users[row.Owner];
-                    entity.Tenant = tenants[row.Tenant];
-                    entity.Published = row.Published;
-
-                    if (entity is BigTextEntity bt)
-                        bt.Body = new BigStringEmbedded(row.Marker(BigTextEntity.BodyField));
-
-                    entity.Save();
-
-                    AssertId(entity, row.Id);
-                }
+                    State = row.Sent ? OrderState.Sent : OrderState.Draft,
+                    User = users[row.Owner!],
+                    Customer = customers[row.Customer],
+                    Product = products[row.Product],
+                    Notes = new BigStringEmbedded(row.Marker(OrderEntity.NotesField)),
+                });
             }
         }
     }
 
-    static void AssertId(Entity entity, int expectedId)
+    static T Save<T>(CanaryRow row, T entity) where T : CanaryEntity
     {
-        if (!entity.Id.Equals(new PrimaryKey(expectedId)))
-            throw new InvalidOperationException($"{entity.GetType().Name} was saved with id {entity.Id} but the catalog expects {expectedId}. The loader needs an empty database.");
+        entity.Name = row.Marker(nameof(CanaryEntity.Name));
+        entity.Secret = row.Marker(nameof(CanaryEntity.Secret));
+        entity.Save();
+
+        if (!entity.Id.Equals(new PrimaryKey(row.Id)))
+            throw new InvalidOperationException($"{typeof(T).Name} was saved with id {entity.Id} but the catalog expects {row.Id}. The loader needs an empty database.");
+
+        return entity;
     }
 }

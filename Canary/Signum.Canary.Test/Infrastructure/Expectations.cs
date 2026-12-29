@@ -1,104 +1,109 @@
-using Signum.Canary.GridA;
-using Signum.Canary.GridB;
-
 namespace Signum.Canary.Test.Infrastructure;
 
-public enum Rows
+/// <summary>What one user is entitled to see of one type.</summary>
+/// <param name="TypeVisible">False when the type does not exist for the user.</param>
+public record Access(bool TypeVisible, Func<CanaryUser, CanaryRow, bool> Row, Func<CanaryRow, string, bool> Field)
 {
-    /// <summary>The type does not exist for the user.</summary>
-    None,
-    /// <summary>Only the rows the user owns.</summary>
-    Mine,
-    /// <summary>Only the rows of a tenant the user is member of.</summary>
-    MyTenant,
-    All,
-}
+    public static readonly Access Nothing = new(false, (u, r) => false, (r, f) => true);
+    public static readonly Access Everything = new(true, (u, r) => true, (r, f) => true);
 
-/// <param name="HiddenFields">Fields that the user must never see, even in the rows that are visible.</param>
-public record Access(Rows Rows, params string[] HiddenFields)
-{
-    public static readonly Access Nothing = new(Rows.None);
-    public static readonly Access Everything = new(Rows.All);
+    /// <summary>Only some rows of the type.</summary>
+    public static Access Rows(Func<CanaryUser, CanaryRow, bool> row) => new(true, row, (r, f) => true);
 
-    public bool TypeVisible => Rows != Rows.None;
+    /// <summary>Every row, but not every field.</summary>
+    public static Access Hiding(Func<CanaryRow, string, bool> hidden) => new(true, (u, r) => true, (r, f) => !hidden(r, f));
 
-    public bool Sees(CanaryUser? user, CanaryRow row) => Rows switch
-    {
-        Rows.None => false,
-        Rows.All => true,
-        Rows.Mine => row.Owner == user,
-        Rows.MyTenant => user!.Tenant != null && row.Tenant == user.Tenant,
-        _ => throw new InvalidOperationException(),
-    };
+    public bool Sees(CanaryUser? user, CanaryRow row) => user != null && Row(user, row);
 
-    public bool SeesField(string field) => !HiddenFields.Contains(field);
+    /// <summary>For a row that the user sees.</summary>
+    public bool SeesField(CanaryRow row, string field) => Field(row, field);
 }
 
 /// <summary>
-/// What every user is entitled to see in the USER INTERFACE (any HTTP request), written by hand from the rule grids.
+/// What every user is entitled to see in the USER INTERFACE (any HTTP request), written by hand from the description of the roles.
 /// IMPORTANT: this file must never call the authorization code of the Framework (TypeAuthLogic, IsAllowedFor, InCondition...),
 /// otherwise a bug there would be copied into the expectation and the tests would agree with it.
 /// </summary>
 public static class Expectations
 {
-    /// <summary>The Reader column of the grids. Every canary type must have a line here.</summary>
-    static readonly Dictionary<Type, Access> Reader = new()
-    {
-        // Grid A
-        [typeof(ReadEntity)] = new(Rows.All),                                   // 2  Read
-        [typeof(ReadCachedEntity)] = new(Rows.All),
-        [typeof(DBReadUINoneEntity)] = new(Rows.None),                          // 4  DBReadUINone
-        [typeof(DBReadUINoneCachedEntity)] = new(Rows.None),
-        [typeof(NoneMineReadEntity)] = new(Rows.Mine),                          // 6  None + Mine -> Read
-        [typeof(NoneMineReadCachedEntity)] = new(Rows.Mine),
-        [typeof(NoneMyTenantReadEntity)] = new(Rows.MyTenant),                  // 7  None + MyTenant -> Read
-        [typeof(NoneMyTenantReadCachedEntity)] = new(Rows.MyTenant),
-
-        // Grid B
-        [typeof(BigTextEntity)] = new(Rows.None),                               // DBWriteUINone
-        [typeof(SecretToStringEntity)] = new(Rows.All, nameof(CanaryEntity.Secret)), // Read, property Secret None
-    };
+    const string Name = nameof(CanaryEntity.Name);
+    const string Secret = nameof(CanaryEntity.Secret);
 
     public static Access For(CanaryUser? user, Type type)
     {
         if (user == null) //no session
             return Access.Nothing;
 
+        bool product = type == typeof(ProductEntity);
+        bool customer = type == typeof(CustomerEntity);
+        bool order = type == typeof(OrderEntity);
+
+        if (!product && !customer && !order)
+            throw new InvalidOperationException($"No expectation written for {type.Name}. Add it to {nameof(Expectations)}.");
+
         switch (user.Role)
         {
             case CanaryRoles.Admin:
             case CanaryRoles.Writer:
-                return Access.Everything;
-            case CanaryRoles.Nobody:
-            case CanaryRoles.Operator:
-                return Access.Nothing;
             case CanaryRoles.Reader:
-                return Reader.TryGetValue(type, out var access) ? access :
-                    throw new InvalidOperationException($"No expectation written for {type.Name}. Add it to {nameof(Expectations)}.{nameof(Reader)}.");
+            case CanaryRoles.Operator: //Only its operations have conditions, it reads everything
+                return Access.Everything;
+
+            case CanaryRoles.Nobody:
+            case CanaryRoles.DBReadUINone:
+            case CanaryRoles.DBWriteUINone:
+                return Access.Nothing;
+
+            case CanaryRoles.StateReader:
+                return
+                    product ? Access.Rows((u, r) => r.Active) :
+                    order ? Access.Rows((u, r) => r.Sent) :
+                    Access.Everything;
+
+            case CanaryRoles.OwnReader:
+                return
+                    order ? Access.Rows((u, r) => r.Owner == u.UserName) :
+                    customer ? Access.Rows((u, r) => r.Managers.Contains(u.UserName)) :
+                    Access.Everything;
+
+            case CanaryRoles.OrderOnly:
+                return customer ? Access.Nothing : Access.Everything;
+
+            case CanaryRoles.SecretByState:
+                return
+                    product ? Access.Hiding((r, f) => f == Secret && !r.Active) :
+                    order ? Access.Hiding((r, f) => f == Secret && !r.Sent) :
+                    Access.Everything;
+
+            case CanaryRoles.NameHidden:
+                return Access.Hiding((r, f) => f == Name);
+
             default:
                 throw new InvalidOperationException("Unexpected role " + user.Role);
         }
     }
 
     /// <summary>The field that ToString returns, so the text of every lite.</summary>
-    public static string ToStringField(Type type) =>
-        type == typeof(SecretToStringEntity) ? nameof(CanaryEntity.Secret) :
-        nameof(CanaryEntity.Name);
+    public const string ToStringField = Name;
 
-    public static bool Sees(CanaryUser? user, CanaryRow row) => For(user, row.Type).Sees(user, row);
+    public static List<CanaryRow> VisibleRows(CanaryUser? user, Type type)
+    {
+        var access = For(user, type);
+        return CanaryCatalog.Rows(type).Where(r => access.Sees(user, r)).ToList();
+    }
 
-    public static List<CanaryRow> VisibleRows(CanaryUser? user, Type type) =>
-        CanaryCatalog.Rows(type).Where(r => Sees(user, r)).ToList();
+    /// <summary>The markers of the type that the user may receive: the fields he sees of the rows he sees.</summary>
+    public static List<string> VisibleMarkers(CanaryUser? user, CanaryTypeInfo type, IEnumerable<string>? fields = null)
+    {
+        var access = For(user, type.Type);
+        return (from row in CanaryCatalog.Rows(type.Type)
+                where access.Sees(user, row)
+                from field in fields ?? type.Fields
+                where access.SeesField(row, field)
+                select row.Marker(field)).ToList();
+    }
 
     /// <summary>Every marker in the whole database that the user may receive.</summary>
-    public static HashSet<string> AllowedMarkers(CanaryUser? user)
-    {
-        return (from t in CanaryLogic.Types
-                let access = For(user, t.Type)
-                from row in CanaryCatalog.Rows(t.Type)
-                where access.Sees(user, row)
-                from field in t.Fields
-                where access.SeesField(field)
-                select row.Marker(field)).ToHashSet();
-    }
+    public static HashSet<string> AllowedMarkers(CanaryUser? user) =>
+        CanaryLogic.Types.SelectMany(t => VisibleMarkers(user, t)).ToHashSet();
 }

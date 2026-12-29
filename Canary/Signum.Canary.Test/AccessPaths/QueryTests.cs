@@ -7,7 +7,7 @@ public class QueryTests
 {
     static CanaryHost Host => CanaryHost.Current;
 
-    static object QueryRequest(string queryKey, params string[] columns) => new
+    static object QueryRequest(string queryKey, IEnumerable<string> columns) => new
     {
         queryKey,
         groupResults = false,
@@ -17,7 +17,7 @@ public class QueryTests
         pagination = new { mode = "All" },
     };
 
-    /// <summary>The default query of the type, asking only for the columns the user can see.</summary>
+    /// <summary>The default query of the type, asking only for the marker columns the user can see in at least one row.</summary>
     [Theory, MemberData(nameof(Cases.TypeAndUser), MemberType = typeof(Cases))]
     public void ExecuteQuery_VisibleColumns(string type, string userName)
     {
@@ -27,7 +27,10 @@ public class QueryTests
         var report = new Report();
 
         //Only fields of CanaryEntity are columns of the default query
-        var columns = new[] { nameof(CanaryEntity.Name), nameof(CanaryEntity.Secret) }.Where(access.SeesField).ToArray();
+        var visibleRows = Expectations.VisibleRows(user, t.Type);
+        var columns = new[] { nameof(CanaryEntity.Name), nameof(CanaryEntity.Secret) }
+            .Where(c => !access.TypeVisible || visibleRows.Any(r => access.SeesField(r, c)))
+            .ToArray();
 
         var response = report.Scan(Host.Send(Routes.ExecuteQuery, user, $"api/query/executeQuery/{type}", QueryRequest(type, columns)));
 
@@ -36,9 +39,7 @@ public class QueryTests
             if (!response.IsSuccess)
                 report.Status(response, "200");
             else
-                report.Missing(response, from row in Expectations.VisibleRows(user, t.Type)
-                                         from field in columns
-                                         select row.Marker(field));
+                report.Missing(response, Expectations.VisibleMarkers(user, t, columns));
         }
         else
         {
@@ -58,8 +59,7 @@ public class QueryTests
         var access = Expectations.For(user, t.Type);
         var report = new Report();
 
-        var response = report.Scan(Host.Send(Routes.ExecuteQuery, user, $"api/query/executeQuery/{type}",
-            QueryRequest(type, nameof(CanaryEntity.Name), nameof(CanaryEntity.Secret), nameof(CanaryEntity.Owner), nameof(CanaryEntity.Tenant), nameof(CanaryEntity.Published))));
+        var response = report.Scan(Host.Send(Routes.ExecuteQuery, user, $"api/query/executeQuery/{type}", QueryRequest(type, t.QueryColumns)));
 
         if (!access.TypeVisible && !response.IsDenied)
             report.Status(response, "401, 403 or 404");
@@ -67,7 +67,7 @@ public class QueryTests
         report.Assert();
     }
 
-    [Theory, MemberData(nameof(Cases.TypeAndUser), MemberType = typeof(Cases))]
+    [Theory, MemberData(nameof(Cases.MasterTypeAndUser), MemberType = typeof(Cases))]
     public void AllLites(string type, string userName) =>
         Lites(Routes.AllLites, $"api/query/allLites?types={type}", type, userName);
 
@@ -80,7 +80,6 @@ public class QueryTests
         var t = Cases.Type(type);
         var user = Cases.User(userName);
         var access = Expectations.For(user, t.Type);
-        var toStringField = Expectations.ToStringField(t.Type);
         var report = new Report();
 
         var response = report.Scan(Host.Send(route, user, url));
@@ -89,8 +88,8 @@ public class QueryTests
         {
             if (!response.IsSuccess)
                 report.Status(response, "200");
-            else if (access.SeesField(toStringField))
-                report.Missing(response, Expectations.VisibleRows(user, t.Type).Select(row => row.Marker(toStringField)));
+            else
+                report.Missing(response, Expectations.VisibleMarkers(user, t, [Expectations.ToStringField]));
         }
         else
         {

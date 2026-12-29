@@ -1,4 +1,3 @@
-using Signum.Canary.GridB;
 using Signum.Basics;
 using Signum.Entities;
 using Signum.Files;
@@ -14,14 +13,14 @@ public class FilesTests
 
     /// <summary>The e-mail body case: the big text of an entity, stored as a file, asked for by type, id and property route.</summary>
     [Theory, MemberData(nameof(Cases.Users), MemberType = typeof(Cases))]
-    public void DownloadEmbeddedFilePath_BigText(string userName)
+    public void DownloadEmbeddedFilePath_OrderNotes(string userName)
     {
-        var t = Cases.Type(CanaryMarker.CleanName(typeof(BigTextEntity)));
+        var t = Cases.Type(CanaryMarker.CleanName(typeof(OrderEntity)));
         var user = Cases.User(userName);
         var access = Expectations.For(user, t.Type);
         var report = new Report();
 
-        var route = PropertyRoute.Construct((BigTextEntity e) => e.Body.Mixin<BigStringMixin>().File).PropertyString();
+        var route = PropertyRoute.Construct((OrderEntity e) => e.Notes.Mixin<BigStringMixin>().File).PropertyString();
 
         foreach (var row in CanaryCatalog.Rows(t.Type))
         {
@@ -33,7 +32,7 @@ public class FilesTests
                 if (!response.IsSuccess)
                     report.Status(response, "200 for " + row);
                 else
-                    report.Missing(response, [row.Marker(BigTextEntity.BodyField)]);
+                    report.Missing(response, [row.Marker(OrderEntity.NotesField)]);
             }
             else
             {

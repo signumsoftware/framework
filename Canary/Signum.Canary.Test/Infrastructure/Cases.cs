@@ -1,3 +1,6 @@
+using Signum.Entities;
+using System.Reflection;
+
 namespace Signum.Canary.Test.Infrastructure;
 
 public static class Cases
@@ -5,10 +8,9 @@ public static class Cases
     public const string Anonymous = "anonymous";
 
     //By reflection, so listing the test cases does not need to start the host
-    static readonly List<string> typeNames = typeof(CanaryEntity).Assembly.GetTypes()
+    static readonly List<Type> types = typeof(CanaryEntity).Assembly.GetTypes()
         .Where(t => !t.IsAbstract && typeof(CanaryEntity).IsAssignableFrom(t))
-        .Select(CanaryMarker.CleanName)
-        .Order()
+        .OrderBy(t => t.Name)
         .ToList();
 
     public static CanaryUser? User(string userName) => userName == Anonymous ? null : CanaryUsers.Get(userName);
@@ -23,12 +25,21 @@ public static class Cases
     public static IEnumerable<string> UserNames => CanaryUsers.All.Select(a => a.UserName).Append(Anonymous);
 
     /// <summary>Every canary type with every user and without session.</summary>
-    public static TheoryData<string, string> TypeAndUser()
+    public static TheoryData<string, string> TypeAndUser() => Combine(types);
+
+    /// <summary>
+    /// For api/fetchAll and api/query/allLites, that refuse transactional types for everybody
+    /// (they would bring a whole table): only the master data types can be asked for.
+    /// </summary>
+    public static TheoryData<string, string> MasterTypeAndUser() =>
+        Combine(types.Where(t => t.GetCustomAttribute<EntityKindAttribute>()!.EntityData == EntityData.Master));
+
+    static TheoryData<string, string> Combine(IEnumerable<Type> types)
     {
         var data = new TheoryData<string, string>();
-        foreach (var t in typeNames)
+        foreach (var t in types)
             foreach (var u in UserNames)
-                data.Add(t, u);
+                data.Add(CanaryMarker.CleanName(t), u);
         return data;
     }
 

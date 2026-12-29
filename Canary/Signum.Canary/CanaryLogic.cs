@@ -1,88 +1,116 @@
 using Signum.Cache;
-using Signum.Canary.GridA;
-using Signum.Canary.GridB;
-using System.Collections.Frozen;
+using Signum.Files;
+using Signum.Files.FileTypeAlgorithms;
+using System.IO;
 
 namespace Signum.Canary;
 
-public record CanaryTypeInfo(Type Type, bool Cached, IReadOnlyList<string> Fields)
+/// <param name="Fields">The fields that hold a marker.</param>
+/// <param name="QueryColumns">Every column of the default query, besides Entity and Id.</param>
+public record CanaryTypeInfo(Type Type, bool Cached, IReadOnlyList<string> Fields, IReadOnlyList<string> QueryColumns)
 {
     public string CleanName => CanaryMarker.CleanName(Type);
 }
 
 public static class CanaryLogic
 {
-    /// <summary>Every type that holds markers, in registration order. Used by the loader and by the tests.</summary>
+    /// <summary>Every type that holds markers, in registration order. Used by the loader and the tests.</summary>
     public static List<CanaryTypeInfo> Types = new List<CanaryTypeInfo>();
 
-    public static ResetLazy<FrozenDictionary<Lite<TenantEntity>, FrozenSet<Lite<UserEntity>>>> MembersByTenant = null!;
+    static readonly string[] BaseFields = [nameof(CanaryEntity.Name), nameof(CanaryEntity.Secret)];
+
+    /// <summary>BigString configurations have to be registered before the types are included in the schema.</summary>
+    public static void ConfigureBigStrings(SchemaBuilder sb, string filesRoot)
+    {
+        FileTypeLogic.Register(CanaryFileType.OrderNotes, new FileTypeAlgorithm(fp => Path.Combine(filesRoot, "OrderNotes"), webPrefix: null));
+        BigStringLogic.RegisterAll<OrderEntity>(sb, new BigStringConfiguration(BigStringMode.File, CanaryFileType.OrderNotes));
+    }
 
     public static void Start(SchemaBuilder sb)
     {
         if (sb.AlreadyDefined(MethodBase.GetCurrentMethod()))
             return;
 
-        sb.Include<TenantEntity>()
-            .WithSave(TenantOperation.Save)
-            .WithQuery(() => t => new
-            {
-                Entity = t,
-                t.Id,
-                t.Name,
-            });
-
-        MembersByTenant = sb.GlobalLazy(() =>
-        {
-            using (AuthLogic.Disable())
-                return Database.Query<TenantEntity>().ToList().ToFrozenDictionary(t => t.ToLite(), t => t.Members.ToFrozenSet());
-        }, new InvalidateWith(typeof(TenantEntity)));
-
-        GridALogic.Start(sb);
-        GridBLogic.Start(sb);
+        StartProduct(sb);
+        StartCustomer(sb);
+        StartOrder(sb);
     }
 
-    /// <summary>
-    /// Includes a canary type with its default query, Save operation and the three type conditions.
-    /// Later grids add their types with the same call, so loader and tests pick them up from <see cref="Types"/>.
-    /// </summary>
-    public static FluentInclude<T> Register<T>(SchemaBuilder sb, ExecuteSymbol<T> save, bool cached, string[]? extraFields = null)
-        where T : CanaryEntity
+    static void StartProduct(SchemaBuilder sb)
     {
-        var fi = sb.Include<T>()
-            .WithSave(save)
-            .WithQuery(() => e => new
+        sb.Include<ProductEntity>()
+            .WithSave(ProductOperation.Save)
+            .WithDelete(ProductOperation.Delete)
+            .WithQuery(() => p => new
             {
-                Entity = e,
-                e.Id,
-                e.Name,
-                e.Secret,
-                e.Owner,
-                e.Tenant,
-                e.Published,
+                Entity = p,
+                p.Id,
+                p.Name,
+                p.Secret,
+                p.State,
+            })
+            .WithCache();
+
+        new Graph<ProductEntity>.Execute(ProductOperation.Discontinue)
+        {
+            Execute = (p, _) => p.State = ProductState.Discontinued,
+        }.Register();
+
+        new Graph<ProductEntity>.Execute(ProductOperation.Reactivate)
+        {
+            Execute = (p, _) => p.State = ProductState.Active,
+        }.Register();
+
+        TypeConditionLogic.RegisterCompile<ProductEntity>(CanaryTypeCondition.Active, p => p.State == ProductState.Active);
+
+        Types.Add(new CanaryTypeInfo(typeof(ProductEntity), Cached: true, BaseFields, [.. BaseFields, nameof(ProductEntity.State)]));
+    }
+
+    static void StartCustomer(SchemaBuilder sb)
+    {
+        sb.Include<CustomerEntity>()
+            .WithSave(CustomerOperation.Save)
+            .WithDelete(CustomerOperation.Delete)
+            .WithQuery(() => c => new
+            {
+                Entity = c,
+                c.Id,
+                c.Name,
+                c.Secret,
             });
 
-        if (cached)
-            fi.WithCache();
+        //SQL only: to answer it for one entity in memory, the Framework has to go back to the database
+        TypeConditionLogic.Register<CustomerEntity>(CanaryTypeCondition.AccountManager, c => c.AccountManagers.Contains(UserEntity.Current));
 
-        TypeConditionLogic.RegisterCompile<T>(CanaryCondition.Mine, e => e.Owner.Is(UserEntity.Current));
-        TypeConditionLogic.RegisterCompile<T>(CanaryCondition.Published, e => e.Published);
+        Types.Add(new CanaryTypeInfo(typeof(CustomerEntity), Cached: false, BaseFields, BaseFields));
+    }
 
-        if (cached)
+    static void StartOrder(SchemaBuilder sb)
+    {
+        sb.Include<OrderEntity>()
+            .WithSave(OrderOperation.Save)
+            .WithDelete(OrderOperation.Delete)
+            .WithQuery(() => o => new
+            {
+                Entity = o,
+                o.Id,
+                o.Name,
+                o.Secret,
+                o.State,
+                o.User,
+                Customer = o.Customer.ToLite(),
+                o.Product,
+            });
+
+        new Graph<OrderEntity>.Execute(OrderOperation.Send)
         {
-            //CacheLogic refuses to start if a cached type has a condition without in-memory version
-            TypeConditionLogic.Register<T>(CanaryCondition.MyTenant,
-                e => e.Tenant.Entity.Members.Contains(UserEntity.Current),
-                e => MembersByTenant.Value.TryGetC(e.Tenant)?.Contains(UserEntity.Current) == true);
-        }
-        else
-        {
-            //SQL only: in memory the condition can only be answered by going back to the database
-            TypeConditionLogic.Register<T>(CanaryCondition.MyTenant,
-                e => e.Tenant.Entity.Members.Contains(UserEntity.Current));
-        }
+            Execute = (o, _) => o.State = OrderState.Sent,
+        }.Register();
 
-        Types.Add(new CanaryTypeInfo(typeof(T), cached, [nameof(CanaryEntity.Name), nameof(CanaryEntity.Secret), .. extraFields ?? []]));
+        TypeConditionLogic.RegisterCompile<OrderEntity>(CanaryTypeCondition.Sent, o => o.State == OrderState.Sent);
+        TypeConditionLogic.RegisterCompile<OrderEntity>(CanaryTypeCondition.UserEntities, o => o.User.Is(UserEntity.Current));
 
-        return fi;
+        Types.Add(new CanaryTypeInfo(typeof(OrderEntity), Cached: false, [.. BaseFields, OrderEntity.NotesField],
+            [.. BaseFields, nameof(OrderEntity.State), nameof(OrderEntity.User), nameof(OrderEntity.Customer), nameof(OrderEntity.Product)]));
     }
 }

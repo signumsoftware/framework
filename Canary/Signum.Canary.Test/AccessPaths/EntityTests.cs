@@ -29,7 +29,7 @@ public class EntityTests
                 if (!response.IsSuccess)
                     report.Status(response, "200 for " + row);
                 else
-                    report.Missing(response, t.Fields.Where(access.SeesField).Select(row.Marker));
+                    report.Missing(response, t.Fields.Where(f => access.SeesField(row, f)).Select(row.Marker));
             }
             else
             {
@@ -41,7 +41,7 @@ public class EntityTests
         report.Assert();
     }
 
-    [Theory, MemberData(nameof(Cases.TypeAndUser), MemberType = typeof(Cases))]
+    [Theory, MemberData(nameof(Cases.MasterTypeAndUser), MemberType = typeof(Cases))]
     public void FetchAll(string type, string userName)
     {
         var t = Cases.Type(type);
@@ -56,10 +56,7 @@ public class EntityTests
             if (!response.IsSuccess)
                 report.Status(response, "200");
             else
-                report.Missing(response, from row in Expectations.VisibleRows(user, t.Type)
-                                         from field in t.Fields
-                                         where access.SeesField(field)
-                                         select row.Marker(field));
+                report.Missing(response, Expectations.VisibleMarkers(user, t));
         }
         else
         {
@@ -107,7 +104,6 @@ public class EntityTests
         var t = Cases.Type(type);
         var user = Cases.User(userName);
         var access = Expectations.For(user, t.Type);
-        var toStringField = Expectations.ToStringField(t.Type);
         var report = new Report();
 
         //One request per row: a hidden row must not be answered, and must not hide the answer of the others
@@ -119,8 +115,8 @@ public class EntityTests
             {
                 if (!response.IsSuccess)
                     report.Status(response, "200 for " + row);
-                else if (access.SeesField(toStringField))
-                    report.Missing(response, [row.Marker(toStringField)]);
+                else if (access.SeesField(row, Expectations.ToStringField))
+                    report.Missing(response, [row.Marker(Expectations.ToStringField)]);
             }
             else
             {

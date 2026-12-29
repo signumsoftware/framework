@@ -1,70 +1,114 @@
-using Signum.Canary.GridA;
-using Signum.Canary.GridB;
 using Signum.Files;
 using System.Collections.Frozen;
 
 namespace Signum.Canary;
 
 /// <summary>
-/// The authorization rules of the Canary application, one line per type and role.
-/// The expectation table of the tests is written by hand from the same grid, it does not read these rules.
+/// The authorization rules of the Canary application: one role per way of configuring authorization.
+/// The expectation table of the tests is written by hand, it does not read these rules.
 /// </summary>
 public static class CanaryRules
 {
     public static void Load()
     {
-        var reader = AuthLogic.GetRole(CanaryRoles.Reader);
-        var writer = AuthLogic.GetRole(CanaryRoles.Writer);
-
-        //Nobody and Operator: Union without rules, everything is None
+        //Nobody: Union without rules, everything is None
         //Admin: Intersection without rules, everything is allowed
 
-        //Like in a normal application, properties, queries and operations follow the type rules unless a rule says otherwise.
-        //Without it a Union role without parents sees no property and no query, and every test would pass for the wrong reason.
-        foreach (var role in new[] { reader, writer })
+        foreach (var role in new[] { CanaryRoles.Reader, CanaryRoles.DBReadUINone, CanaryRoles.DBWriteUINone, CanaryRoles.Writer })
         {
-            PermissionAuthLogic.Manual.SetAllowed(role, BasicPermission.AutomaticUpgradeOfProperties, true);
-            PermissionAuthLogic.Manual.SetAllowed(role, BasicPermission.AutomaticUpgradeOfQueries, true);
-            PermissionAuthLogic.Manual.SetAllowed(role, BasicPermission.AutomaticUpgradeOfOperations, true);
+            var allowed = role switch
+            {
+                CanaryRoles.Reader => TypeAllowed.Read,
+                CanaryRoles.DBReadUINone => TypeAllowed.DBReadUINone,
+                CanaryRoles.DBWriteUINone => TypeAllowed.DBWriteUINone,
+                _ => TypeAllowed.Write,
+            };
 
-            //Any role that works with files can read the file types. Without it a download is refused because of the file type, not because of the entity.
-            Type<FileTypeSymbol>(role, TypeAllowed.Read);
+            Common(role);
+            Type<ProductEntity>(role, allowed);
+            Type<CustomerEntity>(role, allowed);
+            Type<OrderEntity>(role, allowed);
         }
 
-        // Grid A (Reader)
-        Type<ReadEntity>(reader, TypeAllowed.Read);
-        Type<ReadCachedEntity>(reader, TypeAllowed.Read);
+        // Type conditions on the entity, by state
+        Common(CanaryRoles.StateReader);
+        Type<ProductEntity>(CanaryRoles.StateReader, TypeAllowed.None, (CanaryTypeCondition.Active, TypeAllowed.Read));
+        Type<CustomerEntity>(CanaryRoles.StateReader, TypeAllowed.Read);
+        Type<OrderEntity>(CanaryRoles.StateReader, TypeAllowed.None, (CanaryTypeCondition.Sent, TypeAllowed.Read));
 
-        Type<DBReadUINoneEntity>(reader, TypeAllowed.DBReadUINone);
-        Type<DBReadUINoneCachedEntity>(reader, TypeAllowed.DBReadUINone);
+        // Type conditions on the entity, by user
+        Common(CanaryRoles.OwnReader);
+        Type<ProductEntity>(CanaryRoles.OwnReader, TypeAllowed.Read);
+        Type<CustomerEntity>(CanaryRoles.OwnReader, TypeAllowed.None, (CanaryTypeCondition.AccountManager, TypeAllowed.Read));
+        Type<OrderEntity>(CanaryRoles.OwnReader, TypeAllowed.None, (CanaryTypeCondition.UserEntities, TypeAllowed.Read));
 
-        Type<NoneMineReadEntity>(reader, TypeAllowed.None, (CanaryCondition.Mine, TypeAllowed.Read));
-        Type<NoneMineReadCachedEntity>(reader, TypeAllowed.None, (CanaryCondition.Mine, TypeAllowed.Read));
+        // A visible entity that holds a hidden one as full entity
+        Common(CanaryRoles.OrderOnly);
+        Type<ProductEntity>(CanaryRoles.OrderOnly, TypeAllowed.Read);
+        Type<CustomerEntity>(CanaryRoles.OrderOnly, TypeAllowed.None);
+        Type<OrderEntity>(CanaryRoles.OrderOnly, TypeAllowed.Read);
 
-        Type<NoneMyTenantReadEntity>(reader, TypeAllowed.None, (CanaryCondition.MyTenant, TypeAllowed.Read));
-        Type<NoneMyTenantReadCachedEntity>(reader, TypeAllowed.None, (CanaryCondition.MyTenant, TypeAllowed.Read));
+        // Type conditions only for a property. The type rule has the condition too (with the same value),
+        // because the rule of a property needs the same conditions as the rule of its type.
+        Common(CanaryRoles.SecretByState);
+        Type<ProductEntity>(CanaryRoles.SecretByState, TypeAllowed.Read, (CanaryTypeCondition.Active, TypeAllowed.Read));
+        Property(CanaryRoles.SecretByState, (ProductEntity p) => p.Secret, PropertyAllowed.None, (CanaryTypeCondition.Active, PropertyAllowed.Read));
+        Type<CustomerEntity>(CanaryRoles.SecretByState, TypeAllowed.Read);
+        Type<OrderEntity>(CanaryRoles.SecretByState, TypeAllowed.Read, (CanaryTypeCondition.Sent, TypeAllowed.Read));
+        Property(CanaryRoles.SecretByState, (OrderEntity o) => o.Secret, PropertyAllowed.None, (CanaryTypeCondition.Sent, PropertyAllowed.Read));
 
-        // Grid B (Reader)
-        Type<BigTextEntity>(reader, TypeAllowed.DBWriteUINone);
+        // A hidden property in a visible type
+        Common(CanaryRoles.NameHidden);
+        Type<ProductEntity>(CanaryRoles.NameHidden, TypeAllowed.Read);
+        Property(CanaryRoles.NameHidden, (ProductEntity p) => p.Name, PropertyAllowed.None);
+        Type<CustomerEntity>(CanaryRoles.NameHidden, TypeAllowed.Read);
+        Property(CanaryRoles.NameHidden, (CustomerEntity c) => c.Name, PropertyAllowed.None);
+        Type<OrderEntity>(CanaryRoles.NameHidden, TypeAllowed.Read);
+        Property(CanaryRoles.NameHidden, (OrderEntity o) => o.Name, PropertyAllowed.None);
 
-        Type<SecretToStringEntity>(reader, TypeAllowed.Read);
-        Property(reader, (SecretToStringEntity e) => e.Secret, PropertyAllowed.None);
-
-        // Writer: positive control
-        foreach (var t in CanaryLogic.Types)
-            TypeAuthLogic.Manual.SetAllowed(writer, t.Type, WithConditions<TypeAllowed>.Simple(TypeAllowed.Write));
+        // Type conditions only for operations
+        Common(CanaryRoles.Operator);
+        Type<ProductEntity>(CanaryRoles.Operator, TypeAllowed.Read);
+        Type<CustomerEntity>(CanaryRoles.Operator, TypeAllowed.Read);
+        Type<OrderEntity>(CanaryRoles.Operator, TypeAllowed.Write, (CanaryTypeCondition.UserEntities, TypeAllowed.Write));
+        Operation<OrderEntity>(CanaryRoles.Operator, OrderOperation.Save, OperationAllowed.None, (CanaryTypeCondition.UserEntities, OperationAllowed.Allow));
+        Operation<OrderEntity>(CanaryRoles.Operator, OrderOperation.Send, OperationAllowed.None, (CanaryTypeCondition.UserEntities, OperationAllowed.Allow));
+        Operation<OrderEntity>(CanaryRoles.Operator, OrderOperation.Delete, OperationAllowed.None, (CanaryTypeCondition.UserEntities, OperationAllowed.Allow));
     }
 
-    static void Type<T>(Lite<RoleEntity> role, TypeAllowed fallback, params (TypeConditionSymbol condition, TypeAllowed allowed)[] rules)
+    /// <summary>What every role with rules has, like in a normal application.</summary>
+    static void Common(string roleName)
+    {
+        var role = AuthLogic.GetRole(roleName);
+
+        //Properties, queries and operations follow the type rules unless a rule says otherwise.
+        //Without it a Union role without parents sees no property and no query, and every test would pass for the wrong reason.
+        PermissionAuthLogic.Manual.SetAllowed(role, BasicPermission.AutomaticUpgradeOfProperties, true);
+        PermissionAuthLogic.Manual.SetAllowed(role, BasicPermission.AutomaticUpgradeOfQueries, true);
+        PermissionAuthLogic.Manual.SetAllowed(role, BasicPermission.AutomaticUpgradeOfOperations, true);
+
+        //Without it a download is refused because of the file type, not because of the entity.
+        TypeAuthLogic.Manual.SetAllowed(role, typeof(FileTypeSymbol), WithConditions<TypeAllowed>.Simple(TypeAllowed.Read));
+    }
+
+    static void Type<T>(string roleName, TypeAllowed fallback, params (TypeConditionSymbol condition, TypeAllowed allowed)[] rules)
         where T : Entity
     {
-        TypeAuthLogic.Manual.SetAllowed(role, typeof(T), new WithConditions<TypeAllowed>(fallback,
-            rules.Select(r => new ConditionRule<TypeAllowed>(new[] { r.condition }.ToFrozenSet(), r.allowed)).ToReadOnly()));
+        TypeAuthLogic.Manual.SetAllowed(AuthLogic.GetRole(roleName), typeof(T), Rule(fallback, rules));
     }
 
-    static void Property<T>(Lite<RoleEntity> role, Expression<Func<T, object?>> property, PropertyAllowed allowed)
+    static void Property<T>(string roleName, Expression<Func<T, object?>> property, PropertyAllowed fallback, params (TypeConditionSymbol condition, PropertyAllowed allowed)[] rules)
         where T : Entity
     {
-        PropertyAuthLogic.Manual.SetAllowed(role, PropertyRoute.Construct(property), WithConditions<PropertyAllowed>.Simple(allowed));
+        PropertyAuthLogic.Manual.SetAllowed(AuthLogic.GetRole(roleName), PropertyRoute.Construct(property), Rule(fallback, rules));
     }
+
+    static void Operation<T>(string roleName, IOperationSymbolContainer operation, OperationAllowed fallback, params (TypeConditionSymbol condition, OperationAllowed allowed)[] rules)
+        where T : Entity
+    {
+        OperationAuthLogic.Manual.SetAllowed(AuthLogic.GetRole(roleName), (operation.Symbol, typeof(T)), Rule(fallback, rules));
+    }
+
+    static WithConditions<A> Rule<A>(A fallback, (TypeConditionSymbol condition, A allowed)[] rules) where A : struct, Enum =>
+        new WithConditions<A>(fallback, rules.Select(r => new ConditionRule<A>(new[] { r.condition }.ToFrozenSet(), r.allowed)).ToReadOnly());
 }

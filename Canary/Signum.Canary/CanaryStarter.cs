@@ -1,7 +1,6 @@
 using Signum.API;
 using Signum.Authorization.AuthToken;
 using Signum.Cache;
-using Signum.Canary.GridB;
 using Signum.Files;
 
 namespace Signum.Canary;
@@ -38,7 +37,7 @@ public static class CanaryStarter
 
         BigStringLogic.RegisterAll<ExceptionEntity>(sb, new BigStringConfiguration(BigStringMode.Database, null));
         BigStringLogic.RegisterAll<OperationLogEntity>(sb, new BigStringConfiguration(BigStringMode.Database, null));
-        GridBLogic.ConfigureBigStrings(sb, filesRoot);
+        CanaryLogic.ConfigureBigStrings(sb, filesRoot);
 
         if (wsb != null)
             SignumServer.Start(wsb);
