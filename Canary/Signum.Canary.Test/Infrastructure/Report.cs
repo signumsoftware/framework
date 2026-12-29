@@ -25,6 +25,18 @@ public static partial class MarkerScanner
     }
 
     public static string OneLine(string text) => WhitespaceRegex().Replace(text, " ");
+
+    /// <summary>
+    /// True if every occurrence of the marker is where the text of a row travels: the toStr of an entity, the model of
+    /// a lite, or anywhere in the answer of api/liteModels (a list of models).
+    /// </summary>
+    public static bool OnlyAsText(CanaryResponse response, string marker)
+    {
+        if (response.Request.StartsWith("POST api/liteModels"))
+            return true;
+
+        return Contexts(response.Body, marker).All(before => before.EndsWith("\"toStr\": \"") || before.EndsWith("\"model\": \""));
+    }
 }
 
 /// <summary>
@@ -39,11 +51,16 @@ public class Report
     /// <summary>The check that every response goes through: no marker the user is not entitled to, whatever the request was.</summary>
     public CanaryResponse Scan(CanaryResponse response)
     {
-        var forbidden = response.Markers.Except(Expectations.AllowedMarkers(response.User)).Order().ToList();
+        var allowed = Expectations.AllowedMarkers(response.User);
+        var allowedTexts = Expectations.AllowedTexts(response.User);
+
+        var forbidden = response.Markers.Except(allowed)
+            .Where(m => !allowedTexts.Contains(m) || !MarkerScanner.OnlyAsText(response, m))
+            .Order().ToList();
 
         if (forbidden.Any())
             problems.Add($"LEAK    {response}: {forbidden.Count} forbidden marker(s): " +
-                forbidden.ToString(m => $"{m} [after: {MarkerScanner.Contexts(response.Body, m).ToString(" | ")}]", ", "));
+                forbidden.ToString(m => $"{m}{(allowedTexts.Contains(m) ? " (allowed as the text of the row, not as a value)" : null)} [after: {MarkerScanner.Contexts(response.Body, m).ToString(" | ")}]", ", "));
 
         if (response.Status >= 500)
             problems.Add($"ERROR   {response}: {Body(response)}");

@@ -110,34 +110,47 @@ public static class Expectations
                 select row.Marker(field)).ToList();
     }
 
-    /// <summary>Every marker in the whole database that the user may receive.</summary>
+    /// <summary>Every marker in the whole database that the user may receive as the value of a property.</summary>
     public static HashSet<string> AllowedMarkers(CanaryUser? user) =>
-        CanaryLogic.Types.SelectMany(t => VisibleMarkers(user, t)).Concat(ReferenceTexts(user)).ToHashSet();
+        CanaryLogic.Types.SelectMany(t => VisibleMarkers(user, t)).ToHashSet();
 
-    // Two rules of the Framework about what a visible entity points to, as its author states them:
+    // Three rules of the Framework, as its author states them. They are by design, not findings:
     //
-    // 1. The TEXT of a referenced row is visible. A reference (a lite, or an entity column of a query) shows the
-    //    ToString of the row it points to, also when the user can not open that row: type conditions are not
-    //    applied to references. What stays hidden is everything else of the row.
-    //    A property rule still counts: if the user may not see the property that ToString returns, the text is not his.
+    // 1. The TEXT of a visible row is visible. The text (ToString) belongs to the type, not to the properties it is
+    //    made of: a user that sees a row sees its text, also when a property rule hides the property that ToString
+    //    returns, even if it hides every property. What stays hidden is the property itself.
+    //    It is up to the developer not to put sensitive data in ToString.
     //
-    // 2. A HELD entity has to be visible. An entity that holds another one in full (Order.Customer) can only be
+    // 2. The TEXT of a referenced row is visible. A reference (a lite, or an entity column of a query) shows the
+    //    text of the row it points to, also when the user can not open that row: type conditions are not applied
+    //    to references. What stays hidden is everything else of the row.
+    //
+    // 3. A HELD entity has to be visible. An entity that holds another one in full (Order.Customer) can only be
     //    retrieved if the held entity is allowed too, otherwise the retrieval is refused: it is up to the developer
     //    to design type conditions where this does not happen. The row is still listed by queries.
 
-    static IEnumerable<string> ReferenceTexts(CanaryUser? user)
-    {
-        string? Text(CanaryRow referenced, string toStringField) =>
-            For(user, referenced.Type).SeesField(referenced, toStringField) ? referenced.Marker(toStringField) : null;
+    /// <summary>The text of every row of the type that the user sees (rule 1).</summary>
+    public static List<string> VisibleTexts(CanaryUser? user, CanaryTypeInfo type) =>
+        VisibleRows(user, type.Type).Select(row => row.Marker(type.ToStringField)).ToList();
 
-        return VisibleRows(user, typeof(OrderEntity)).SelectMany(order => new[]
+    /// <summary>
+    /// The markers that the user may receive as the TEXT of a row (rules 1 and 2): in the toStr of an entity or in
+    /// the model of a lite, but not as the value of a property unless they are in <see cref="AllowedMarkers"/> too.
+    /// </summary>
+    public static HashSet<string> AllowedTexts(CanaryUser? user)
+    {
+        var own = CanaryLogic.Types.SelectMany(t => VisibleTexts(user, t));
+
+        var referenced = VisibleRows(user, typeof(OrderEntity)).SelectMany(order => new[]
         {
-            Text(CanaryCatalog.Products.SingleEx(p => p.Id == order.Product), nameof(ProductEntity.Name)),
-            Text(CanaryCatalog.Customers.SingleEx(c => c.Id == order.Customer), nameof(CustomerEntity.Name)),
-        }).NotNull();
+            CanaryCatalog.Products.SingleEx(p => p.Id == order.Product).Marker(nameof(ProductEntity.Name)),
+            CanaryCatalog.Customers.SingleEx(c => c.Id == order.Customer).Marker(nameof(CustomerEntity.Name)),
+        });
+
+        return own.Concat(referenced).ToHashSet();
     }
 
-    /// <summary>The user sees the row and every entity that the row holds in full (rule 2).</summary>
+    /// <summary>The user sees the row and every entity that the row holds in full (rule 3).</summary>
     public static bool CanRetrieve(CanaryUser? user, CanaryRow row)
     {
         if (!For(user, row.Type).Sees(user, row))

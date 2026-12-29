@@ -90,7 +90,7 @@ public class QueryTests
             if (!response.IsSuccess)
                 report.Status(response, "200");
             else
-                report.Missing(response, Expectations.VisibleMarkers(user, t, [t.ToStringField]));
+                report.Missing(response, Expectations.VisibleTexts(user, t));
         }
         else
         {
