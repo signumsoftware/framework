@@ -1,11 +1,13 @@
 using System.Globalization;
+using System.IO;
+using System.Xml.Linq;
 
 namespace Signum.Canary;
 
 public static class CanaryLoader
 {
     /// <summary>
-    /// Loads roles, users, rules and the rows of the catalog in an empty database.
+    /// Loads the roles and rules of AuthRules.xml, and the users and rows of the catalog, in an empty database.
     /// </summary>
     /// <param name="userPassword">Password of every user. Not stored anywhere: the caller generates it (tests) or reads it from user secrets.</param>
     public static void Load(string? userPassword)
@@ -15,11 +17,12 @@ public static class CanaryLoader
         {
             var en = new CultureInfoEntity(CultureInfo.GetCultureInfo("en")).Save();
 
-            var roles = CanaryRoles.All.ToDictionary(name => name, name => new RoleEntity
-            {
-                Name = name,
-                MergeStrategy = name == CanaryRoles.Admin ? MergeStrategy.Intersection : MergeStrategy.Union,
-            }.Save().ToLite());
+            //Roles and rules come from AuthRules.xml, like in a normal application
+            var authRules = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "AuthRules.xml"));
+
+            AuthLogic.LoadRoles(authRules);
+
+            var roles = Database.Query<RoleEntity>().ToDictionary(r => r.Name, r => r.ToLite());
 
             new UserEntity
             {
@@ -38,15 +41,19 @@ public static class CanaryLoader
                 State = UserState.Active,
             }.Save().ToLite());
 
-            CanaryRules.Load();
+            AuthLogic.ImportAuthRules(authRules, interactive: false);
 
             var products = CanaryCatalog.Products.ToDictionary(row => row.Id, row => Save(row, new ProductEntity
             {
+                Name = row.Marker(nameof(ProductEntity.Name)),
+                SupplierInfo = row.Marker(nameof(ProductEntity.SupplierInfo)),
                 State = row.Active ? ProductState.Active : ProductState.Discontinued,
             }).ToLite());
 
             var customers = CanaryCatalog.Customers.ToDictionary(row => row.Id, row => Save(row, new CustomerEntity
             {
+                Name = row.Marker(nameof(CustomerEntity.Name)),
+                CreditInfo = row.Marker(nameof(CustomerEntity.CreditInfo)),
                 AccountManagers = row.Managers.Select(m => users[m]).ToMList(),
             }));
 
@@ -54,20 +61,20 @@ public static class CanaryLoader
             {
                 Save(row, new OrderEntity
                 {
+                    Reference = row.Marker(nameof(OrderEntity.Reference)),
+                    InternalComment = row.Marker(nameof(OrderEntity.InternalComment)),
                     State = row.Sent ? OrderState.Sent : OrderState.Draft,
                     User = users[row.Owner!],
                     Customer = customers[row.Customer],
                     Product = products[row.Product],
-                    Notes = new BigStringEmbedded(row.Marker(OrderEntity.NotesField)),
+                    Notes = new BigStringEmbedded(row.Marker(nameof(OrderEntity.Notes))),
                 });
             }
         }
     }
 
-    static T Save<T>(CanaryRow row, T entity) where T : CanaryEntity
+    static T Save<T>(CanaryRow row, T entity) where T : Entity
     {
-        entity.Name = row.Marker(nameof(CanaryEntity.Name));
-        entity.Secret = row.Marker(nameof(CanaryEntity.Secret));
         entity.Save();
 
         if (!entity.Id.Equals(new PrimaryKey(row.Id)))

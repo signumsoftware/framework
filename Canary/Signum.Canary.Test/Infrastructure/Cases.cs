@@ -7,11 +7,8 @@ public static class Cases
 {
     public const string Anonymous = "anonymous";
 
-    //By reflection, so listing the test cases does not need to start the host
-    static readonly List<Type> types = typeof(CanaryEntity).Assembly.GetTypes()
-        .Where(t => !t.IsAbstract && typeof(CanaryEntity).IsAssignableFrom(t))
-        .OrderBy(t => t.Name)
-        .ToList();
+    //From the catalog, so listing the test cases does not need to start the host
+    static readonly Type[] types = CanaryCatalog.Types;
 
     public static CanaryUser? User(string userName) => userName == Anonymous ? null : CanaryUsers.Get(userName);
 

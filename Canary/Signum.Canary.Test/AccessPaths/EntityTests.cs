@@ -115,8 +115,8 @@ public class EntityTests
             {
                 if (!response.IsSuccess)
                     report.Status(response, "200 for " + row);
-                else if (access.SeesField(row, Expectations.ToStringField))
-                    report.Missing(response, [row.Marker(Expectations.ToStringField)]);
+                else if (access.SeesField(row, t.ToStringField))
+                    report.Missing(response, [row.Marker(t.ToStringField)]);
             }
             else
             {

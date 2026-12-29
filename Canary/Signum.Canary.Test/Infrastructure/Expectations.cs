@@ -26,9 +26,6 @@ public record Access(bool TypeVisible, Func<CanaryUser, CanaryRow, bool> Row, Fu
 /// </summary>
 public static class Expectations
 {
-    const string Name = nameof(CanaryEntity.Name);
-    const string Secret = nameof(CanaryEntity.Secret);
-
     public static Access For(CanaryUser? user, Type type)
     {
         if (user == null) //no session
@@ -69,22 +66,21 @@ public static class Expectations
             case CanaryRoles.OrderOnly:
                 return customer ? Access.Nothing : Access.Everything;
 
-            case CanaryRoles.SecretByState:
+            case CanaryRoles.SensitiveByState:
                 return
-                    product ? Access.Hiding((r, f) => f == Secret && !r.Active) :
-                    order ? Access.Hiding((r, f) => f == Secret && !r.Sent) :
+                    product ? Access.Hiding((r, f) => f == nameof(ProductEntity.SupplierInfo) && !r.Active) :
+                    order ? Access.Hiding((r, f) => f == nameof(OrderEntity.InternalComment) && !r.Sent) :
                     Access.Everything;
 
-            case CanaryRoles.NameHidden:
-                return Access.Hiding((r, f) => f == Name);
+            case CanaryRoles.ToStringHidden:
+                return order ?
+                    Access.Hiding((r, f) => f == nameof(OrderEntity.Reference)) :
+                    Access.Hiding((r, f) => f == nameof(ProductEntity.Name)); //Customer.Name is the same string
 
             default:
                 throw new InvalidOperationException("Unexpected role " + user.Role);
         }
     }
-
-    /// <summary>The field that ToString returns, so the text of every lite.</summary>
-    public const string ToStringField = Name;
 
     public static List<CanaryRow> VisibleRows(CanaryUser? user, Type type)
     {

@@ -32,7 +32,7 @@ public class FilesTests
                 if (!response.IsSuccess)
                     report.Status(response, "200 for " + row);
                 else
-                    report.Missing(response, [row.Marker(OrderEntity.NotesField)]);
+                    report.Missing(response, [row.Marker(nameof(OrderEntity.Notes))]);
             }
             else
             {

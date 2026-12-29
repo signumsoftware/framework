@@ -25,4 +25,10 @@
 		<ProjectReference Include="..\..\Extensions\Signum.Files\Signum.Files.csproj" />
 	</ItemGroup>
 
+  <ItemGroup>
+    <None Update="AuthRules.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

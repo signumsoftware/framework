@@ -3,7 +3,7 @@ namespace Signum.Canary;
 // The catalog is plain data: which roles, users and rows exist.
 // It must NOT call any authorization code, the tests build their expectations on it.
 
-/// <summary>Each role is one way of configuring authorization on the three types. The rules are in CanaryRules.</summary>
+/// <summary>Each role is one way of configuring authorization on the three types. The roles and their rules are in AuthRules.xml.</summary>
 public static class CanaryRoles
 {
     /// <summary>Everything Read.</summary>
@@ -21,10 +21,10 @@ public static class CanaryRoles
     /// has to work (the rules of Customer are not applied to the join), but the customer must not be serialized.
     /// </summary>
     public const string OrderOnly = "OrderOnly";
-    /// <summary>Type conditions only for a property: everything Read, Secret only of active products and sent orders.</summary>
-    public const string SecretByState = "SecretByState";
-    /// <summary>A hidden property in a visible type: everything Read, Name None. ToString returns Name.</summary>
-    public const string NameHidden = "NameHidden";
+    /// <summary>Type conditions only for a property: everything Read, but SupplierInfo only of active products and InternalComment only of sent orders.</summary>
+    public const string SensitiveByState = "SensitiveByState";
+    /// <summary>A hidden property in a visible type: everything Read, but the property that ToString returns (Name, Order.Reference) None.</summary>
+    public const string ToStringHidden = "ToStringHidden";
     /// <summary>Type conditions only for operations: orders Write, but the operations only on own orders. No test cases yet.</summary>
     public const string Operator = "Operator";
 
@@ -35,7 +35,7 @@ public static class CanaryRoles
     /// <summary>Everything allowed.</summary>
     public const string Admin = "Admin";
 
-    public static readonly string[] All = [Reader, DBReadUINone, DBWriteUINone, StateReader, OwnReader, OrderOnly, SecretByState, NameHidden, Operator, Nobody, Writer, Admin];
+    public static readonly string[] All = [Reader, DBReadUINone, DBWriteUINone, StateReader, OwnReader, OrderOnly, SensitiveByState, ToStringHidden, Operator, Nobody, Writer, Admin];
 }
 
 public record CanaryUser(string UserName, string Role)
@@ -60,8 +60,8 @@ public static class CanaryUsers
         new(Owner1, CanaryRoles.OwnReader),
         new(Owner2, CanaryRoles.OwnReader),
         new("orderOnly", CanaryRoles.OrderOnly),
-        new("secretByState", CanaryRoles.SecretByState),
-        new("nameHidden", CanaryRoles.NameHidden),
+        new("sensitiveByState", CanaryRoles.SensitiveByState),
+        new("toStringHidden", CanaryRoles.ToStringHidden),
         new("operator", CanaryRoles.Operator),
         new("nobody", CanaryRoles.Nobody),
         new("writer", CanaryRoles.Writer),
@@ -128,6 +128,9 @@ public static class CanaryCatalog
         new(typeof(OrderEntity), 3) { Owner = CanaryUsers.Owner2, Sent = false, Customer = 2, Product = 2 },
         new(typeof(OrderEntity), 4) { Owner = CanaryUsers.Owner2, Sent = true, Customer = 1, Product = 1 },
     ];
+
+    /// <summary>The types that hold markers.</summary>
+    public static readonly Type[] Types = [typeof(ProductEntity), typeof(CustomerEntity), typeof(OrderEntity)];
 
     public static IReadOnlyList<CanaryRow> Rows(Type type) =>
         type == typeof(ProductEntity) ? Products :

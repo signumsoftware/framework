@@ -1,0 +1,211 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Auth>
+  <Roles>
+    <Role Name="Admin" MergeStrategy="Intersection" Contains="" />
+    <Role Name="DBReadUINone" Contains="" />
+    <Role Name="DBWriteUINone" Contains="" />
+    <Role Name="Nobody" Contains="" />
+    <Role Name="Operator" Contains="" />
+    <Role Name="OrderOnly" Contains="" />
+    <Role Name="OwnReader" Contains="" />
+    <Role Name="Reader" Contains="" />
+    <Role Name="SensitiveByState" Contains="" />
+    <Role Name="StateReader" Contains="" />
+    <Role Name="ToStringHidden" Contains="" />
+    <Role Name="Writer" Contains="" />
+  </Roles>
+  <Operations>
+    <Role Name="Admin" />
+    <Role Name="DBReadUINone" />
+    <Role Name="DBWriteUINone" />
+    <Role Name="Nobody" />
+    <Role Name="Operator">
+      <Operation Resource="OrderOperation.Delete/Order" Allowed="None">
+        <Condition Name="CanaryTypeCondition.UserEntities" Allowed="Allow" />
+      </Operation>
+      <Operation Resource="OrderOperation.Save/Order" Allowed="None">
+        <Condition Name="CanaryTypeCondition.UserEntities" Allowed="Allow" />
+      </Operation>
+      <Operation Resource="OrderOperation.Send/Order" Allowed="None">
+        <Condition Name="CanaryTypeCondition.UserEntities" Allowed="Allow" />
+      </Operation>
+    </Role>
+    <Role Name="OrderOnly" />
+    <Role Name="OwnReader" />
+    <Role Name="Reader" />
+    <Role Name="SensitiveByState" />
+    <Role Name="StateReader" />
+    <Role Name="ToStringHidden" />
+    <Role Name="Writer" />
+  </Operations>
+  <Permissions>
+    <Role Name="Admin" />
+    <Role Name="DBReadUINone">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="DBWriteUINone">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="Nobody" />
+    <Role Name="Operator">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="OrderOnly">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="OwnReader">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="Reader">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="SensitiveByState">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="StateReader">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="ToStringHidden">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+    <Role Name="Writer">
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfOperations" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfProperties" Allowed="True" />
+      <Permission Resource="BasicPermission.AutomaticUpgradeOfQueries" Allowed="True" />
+    </Role>
+  </Permissions>
+  <Properties>
+    <Role Name="Admin" />
+    <Role Name="DBReadUINone" />
+    <Role Name="DBWriteUINone" />
+    <Role Name="Nobody" />
+    <Role Name="Operator" />
+    <Role Name="OrderOnly" />
+    <Role Name="OwnReader" />
+    <Role Name="Reader" />
+    <Role Name="SensitiveByState">
+      <Property Resource="Order|InternalComment" Allowed="None">
+        <Condition Name="CanaryTypeCondition.Sent" Allowed="Read" />
+      </Property>
+      <Property Resource="Product|SupplierInfo" Allowed="None">
+        <Condition Name="CanaryTypeCondition.Active" Allowed="Read" />
+      </Property>
+    </Role>
+    <Role Name="StateReader" />
+    <Role Name="ToStringHidden">
+      <Property Resource="Customer|Name" Allowed="None" />
+      <Property Resource="Order|Reference" Allowed="None" />
+      <Property Resource="Product|Name" Allowed="None" />
+    </Role>
+    <Role Name="Writer" />
+  </Properties>
+  <Queries>
+    <Role Name="Admin" />
+    <Role Name="DBReadUINone" />
+    <Role Name="DBWriteUINone" />
+    <Role Name="Nobody" />
+    <Role Name="Operator" />
+    <Role Name="OrderOnly" />
+    <Role Name="OwnReader" />
+    <Role Name="Reader" />
+    <Role Name="SensitiveByState" />
+    <Role Name="StateReader" />
+    <Role Name="ToStringHidden" />
+    <Role Name="Writer" />
+  </Queries>
+  <Types>
+    <Role Name="Admin" />
+    <Role Name="DBReadUINone">
+      <Type Resource="Customer" Allowed="DBReadUINone" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="DBReadUINone" />
+      <Type Resource="Product" Allowed="DBReadUINone" />
+    </Role>
+    <Role Name="DBWriteUINone">
+      <Type Resource="Customer" Allowed="DBWriteUINone" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="DBWriteUINone" />
+      <Type Resource="Product" Allowed="DBWriteUINone" />
+    </Role>
+    <Role Name="Nobody" />
+    <Role Name="Operator">
+      <Type Resource="Customer" Allowed="Read" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="Write">
+        <Condition Name="CanaryTypeCondition.UserEntities" Allowed="Write" />
+      </Type>
+      <Type Resource="Product" Allowed="Read" />
+    </Role>
+    <Role Name="OrderOnly">
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="Read" />
+      <Type Resource="Product" Allowed="Read" />
+    </Role>
+    <Role Name="OwnReader">
+      <Type Resource="Customer" Allowed="None">
+        <Condition Name="CanaryTypeCondition.AccountManager" Allowed="Read" />
+      </Type>
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="None">
+        <Condition Name="CanaryTypeCondition.UserEntities" Allowed="Read" />
+      </Type>
+      <Type Resource="Product" Allowed="Read" />
+    </Role>
+    <Role Name="Reader">
+      <Type Resource="Customer" Allowed="Read" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="Read" />
+      <Type Resource="Product" Allowed="Read" />
+    </Role>
+    <Role Name="SensitiveByState">
+      <Type Resource="Customer" Allowed="Read" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="Read">
+        <Condition Name="CanaryTypeCondition.Sent" Allowed="Read" />
+      </Type>
+      <Type Resource="Product" Allowed="Read">
+        <Condition Name="CanaryTypeCondition.Active" Allowed="Read" />
+      </Type>
+    </Role>
+    <Role Name="StateReader">
+      <Type Resource="Customer" Allowed="Read" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="None">
+        <Condition Name="CanaryTypeCondition.Sent" Allowed="Read" />
+      </Type>
+      <Type Resource="Product" Allowed="None">
+        <Condition Name="CanaryTypeCondition.Active" Allowed="Read" />
+      </Type>
+    </Role>
+    <Role Name="ToStringHidden">
+      <Type Resource="Customer" Allowed="Read" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="Read" />
+      <Type Resource="Product" Allowed="Read" />
+    </Role>
+    <Role Name="Writer">
+      <Type Resource="Customer" Allowed="Write" />
+      <Type Resource="FileType" Allowed="Read" />
+      <Type Resource="Order" Allowed="Write" />
+      <Type Resource="Product" Allowed="Write" />
+    </Role>
+  </Types>
+</Auth>

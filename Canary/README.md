@@ -2,7 +2,7 @@
 
 A test application that attacks the authorization of Signum Framework over HTTP.
 
-Every field of every entity holds a unique marker, `CNRY-{type}-{id}-{field}`. The tests call a running host as different users and
+Every string property of every entity holds a unique marker, `CNRY-{type}-{id}-{field}`. The tests call a running host as different users and
 
 1. compare status and visibility with a **hand-written** expectation table (`Signum.Canary.Test/Infrastructure/Expectations.cs`), that never calls the authorization code of the Framework, and
 2. scan **every** response body for markers the user is not entitled to.
@@ -21,8 +21,8 @@ The model is a small shop with three types, and each **role** is one way of conf
 | `StateReader` | type conditions on the entity, by state: active products, sent orders |
 | `OwnReader` | type conditions on the entity, by user: own orders, managed customers |
 | `OrderOnly` | orders `Read`, customers `None` |
-| `SecretByState` | type conditions only for a property: `Secret` of active products and sent orders |
-| `NameHidden` | property `Name` `None` in visible types (`ToString` returns `Name`) |
+| `SensitiveByState` | type conditions only for a property: `SupplierInfo` of active products, `InternalComment` of sent orders |
+| `ToStringHidden` | the property that `ToString` returns (`Name`, `Order.Reference`) `None` in visible types |
 | `Operator` | type conditions only for operations (no test cases yet) |
 | `Nobody`, `Admin` | no rules: nothing and everything |
 
@@ -30,7 +30,7 @@ The model is a small shop with three types, and each **role** is one way of conf
 
 | Project | Content |
 |---|---|
-| `Signum.Canary` | Entities and type conditions (`ShopEntities`, `CanaryLogic`), roles, users and rows (`CanaryCatalog`), rules (`CanaryRules`), loader, starter |
+| `Signum.Canary` | Entities and type conditions (`ShopEntities`, `CanaryLogic`), roles, users and rows (`CanaryCatalog`), `AuthRules.xml` (roles and rules), loader, starter |
 | `Signum.Canary.Server` | Minimal ASP.NET host. `dotnet run -- load` generates the database and loads the data |
 | `Signum.Canary.Test` | xUnit v3. Starts the host in process on a random local port, generates the database, logs in every user and attacks |
 
@@ -54,7 +54,7 @@ A failure lists every problem of the case:
 
 ## Add a case
 
-* A new configuration: a role in `CanaryRoles` with a user in `CanaryUsers`, its rules in `CanaryRules`, one case in `Expectations.For`. Every test picks the user up.
+* A new configuration: a role in `CanaryRoles` with a user in `CanaryUsers`, its rules in `AuthRules.xml`, one case in `Expectations.For`. Every test picks the user up.
 * A new structure (a property, a reference, a type): in `ShopEntities` and `CanaryLogic`, rows in `CanaryCatalog`, loader, and `Expectations.For` if it is a new type.
 * A new access path: a constant in `Routes` (remove it from `RouteExemptions`), and a theory over `Cases.TypeAndUser`.
 * `RouteCoverageTests` fails for every route of the host with neither test cases nor an exemption with a reason.

@@ -28,6 +28,15 @@ public class Program
             return;
         }
 
+        if (args.Contains("exportRules"))
+        {
+            //Writes the rules of the database as AuthRules.xml in the current directory, to replace Signum.Canary/AuthRules.xml
+            Schema.Current.Initialize();
+            using (AuthLogic.Disable())
+                AuthLogic.ExportRules().Save("AuthRules.xml");
+            return;
+        }
+
         app.Run();
     }
 
@@ -78,6 +87,7 @@ public class Program
 
         SignumInitializeFilterAttribute.InitializeDatabase = () =>
         {
+            Schema.Current.Initialize();
             using (AuthLogic.Disable())
                 Schema.Current.Initialize();
         };

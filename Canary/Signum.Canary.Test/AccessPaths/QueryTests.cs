@@ -26,9 +26,9 @@ public class QueryTests
         var access = Expectations.For(user, t.Type);
         var report = new Report();
 
-        //Only fields of CanaryEntity are columns of the default query
+        //Notes is not a column of the default query
         var visibleRows = Expectations.VisibleRows(user, t.Type);
-        var columns = new[] { nameof(CanaryEntity.Name), nameof(CanaryEntity.Secret) }
+        var columns = t.Fields.Intersect(t.QueryColumns)
             .Where(c => !access.TypeVisible || visibleRows.Any(r => access.SeesField(r, c)))
             .ToArray();
 
@@ -89,7 +89,7 @@ public class QueryTests
             if (!response.IsSuccess)
                 report.Status(response, "200");
             else
-                report.Missing(response, Expectations.VisibleMarkers(user, t, [Expectations.ToStringField]));
+                report.Missing(response, Expectations.VisibleMarkers(user, t, [t.ToStringField]));
         }
         else
         {
