@@ -170,9 +170,9 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
 
 
 
-            T? retrieved = (partitionId != null ? RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultEx(a => a.Id == id && a.PartitionId == partitionId)) : null);
+            T? retrieved = (partitionId != null ? SetRootRetrieval(typeof(T), () => Database.Query<T>().SingleOrDefaultEx(a => a.Id == id && a.PartitionId == partitionId)) : null);
 
-            retrieved ??= RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultEx(a => a.Id == id));
+            retrieved ??= SetRootRetrieval(typeof(T), () => Database.Query<T>().SingleOrDefaultEx(a => a.Id == id));
 
             if (retrieved == null)
                 throw new EntityNotFoundException(typeof(T), id);
@@ -221,9 +221,9 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                 }
             }
 
-            T? retrieved = (partitionId != null ? await RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id && a.PartitionId == partitionId)) : null);
+            T? retrieved = (partitionId != null ? await SetRootRetrieval(typeof(T), () => Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id && a.PartitionId == partitionId)) : null);
 
-            retrieved ??= await RootFilteredByQuery(typeof(T), () => Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id));
+            retrieved ??= await SetRootRetrieval(typeof(T), () => Database.Query<T>().SingleOrDefaultAsync(a => a.Id == id));
 
             if (retrieved == null)
                 throw new EntityNotFoundException(typeof(T), id);
@@ -279,7 +279,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
     }
 
     /// <summary>Executes a query whose result are entities of the type, as the root of a filtered query.</summary>
-    static R RootFilteredByQuery<R>(Type type, Func<R> query)
+    static R SetRootRetrieval<R>(Type type, Func<R> query)
     {
         //Inside a retriever the entities are references of another entity, not roots
         using (SetRootRetrieval(EntityCache.HasRetriever ? null : new RootRetrieval(type, filteredInMemory: false)))
@@ -656,7 +656,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     }
                 }
 
-                return RootFilteredByQuery(typeof(T), () => Database.Query<T>().ToList());
+                return SetRootRetrieval(typeof(T), () => Database.Query<T>().ToList());
             }
         }
         catch (Exception e)
@@ -696,7 +696,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
                     }
                 }
 
-                return await RootFilteredByQuery(typeof(T), () => Database.Query<T>().ToListAsync(token));
+                return await SetRootRetrieval(typeof(T), () => Database.Query<T>().ToListAsync(token));
             }
         }
         catch (Exception e)
@@ -896,7 +896,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
 
         if (message == null)
             return ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters)
-                .SelectMany(gr => RootFilteredByQuery(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToList()))
+                .SelectMany(gr => SetRootRetrieval(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToList()))
                 .ToList();
         else
         {
@@ -906,7 +906,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
             var groups = ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters).ToList();
             groups.ProgressForeach(gr => gr.Length.ToString(), gr =>
             {
-                result.AddRange(RootFilteredByQuery(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToList()));
+                result.AddRange(SetRootRetrieval(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToList()));
             });
 
             return result;
@@ -990,7 +990,7 @@ VALUES ({parameters.ToString(p => p.ParameterName, ", ")})";
         }
 
         var tasks = ids.Chunk(Schema.Current.Settings.MaxNumberOfParameters)
-            .Select(gr => RootFilteredByQuery(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToListAsync(token)))
+            .Select(gr => SetRootRetrieval(typeof(T), () => Database.Query<T>().Where(a => gr.Contains(a.Id)).ToListAsync(token)))
             .ToList();
 
         var task = await Task.WhenAll(tasks);
