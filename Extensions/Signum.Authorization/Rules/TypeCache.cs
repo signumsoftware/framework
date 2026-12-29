@@ -88,38 +88,48 @@ class TypeCache : AuthCache<RuleTypeEntity, TypeAllowedRule, TypeEntity, Type, W
     }
 
 
+    // TypeAllowed holds two levels, database and user interface. They are merged each on its own: comparing the
+    // number of the enum is not the same, DBWriteUINone is above Read as a number but below it in the user interface.
+
     internal static TypeAllowed MinTypeAllowed(IEnumerable<TypeAllowed> collection)
     {
-        TypeAllowed result = TypeAllowed.Write;
+        var db = TypeAllowedBasic.Write;
+        var ui = TypeAllowedBasic.Write;
 
         foreach (var item in collection)
         {
-            if (item < result)
-                result = item;
+            if (item.GetDB() < db)
+                db = item.GetDB();
 
-            if (result == TypeAllowed.None)
-                return result;
+            if (item.GetUI() < ui)
+                ui = item.GetUI();
 
+            if (db == TypeAllowedBasic.None) //The user interface is never above the database
+                return TypeAllowed.None;
         }
-        return result;
+
+        return TypeAllowedExtensions.Create(db, ui);
     }
 
     internal static TypeAllowed MaxTypeAllowed(IEnumerable<TypeAllowed> collection)
     {
-        TypeAllowed result = TypeAllowed.None;
+        var db = TypeAllowedBasic.None;
+        var ui = TypeAllowedBasic.None;
 
         foreach (var item in collection)
         {
-            if (item > result)
-                result = item;
+            if (item.GetDB() > db)
+                db = item.GetDB();
 
-            if (result == TypeAllowed.Write)
-                return result;
+            if (item.GetUI() > ui)
+                ui = item.GetUI();
 
+            if (ui == TypeAllowedBasic.Write) //The database is never below the user interface
+                return TypeAllowed.Write;
         }
-        return result;
-    }
 
+        return TypeAllowedExtensions.Create(db, ui);
+    }
 
     protected override Func<Type, WithConditions<TypeAllowed>> GetDefaultValue(Lite<RoleEntity> role)
     {
