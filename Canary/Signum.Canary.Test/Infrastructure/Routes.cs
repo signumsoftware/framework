@@ -16,6 +16,12 @@ public static class Routes
     public const string AllLites = "GET api/query/allLites";
     public const string FindLiteLike = "GET api/query/findLiteLike";
 
+    public const string ExecuteLite = "POST api/operation/executeLite/{operationKey}";
+    public const string ExecuteEntity = "POST api/operation/executeEntity/{operationKey}";
+    public const string ExecuteMultiple = "POST api/operation/executeMultiple/{operationKey}";
+    public const string DeleteLite = "POST api/operation/deleteLite/{operationKey}";
+    public const string DeleteMultiple = "POST api/operation/deleteMultiple/{operationKey}";
+
     public const string DownloadEmbeddedFilePath = "GET api/files/downloadEmbeddedFilePath/{rootType}/{id}";
 
     public static readonly string[] Covered =
@@ -28,6 +34,11 @@ public static class Routes
         ExecuteQuery,
         AllLites,
         FindLiteLike,
+        ExecuteLite,
+        ExecuteEntity,
+        ExecuteMultiple,
+        DeleteLite,
+        DeleteMultiple,
         DownloadEmbeddedFilePath,
     ];
 }

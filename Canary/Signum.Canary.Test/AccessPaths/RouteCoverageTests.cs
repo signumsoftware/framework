@@ -1,5 +1,6 @@
 namespace Signum.Canary.Test.AccessPaths;
 
+[Collection(CanaryHost.Collection)]
 public class RouteCoverageTests
 {
     /// <summary>

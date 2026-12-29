@@ -30,7 +30,7 @@ public static partial class MarkerScanner
 /// <summary>
 /// Collects everything that is wrong in one test case, so a failure lists every leaking request and marker at once.
 /// LEAK: a marker the user is not entitled to arrived (or the existence of a hidden row was confirmed).
-/// ERROR: the server answered 5xx. STATUS: no leak, but the answer is not the expected one. MISSING: something the user is entitled to did not arrive.
+/// BREACH: data was changed by a user that is not allowed to. ERROR: the server answered 5xx. STATUS: no leak, but the answer is not the expected one. MISSING: something the user is entitled to did not arrive.
 /// </summary>
 public class Report
 {
@@ -52,6 +52,11 @@ public class Report
     }
 
     public void Leak(CanaryResponse response, string what) => problems.Add($"LEAK    {response}: {what}");
+
+    /// <summary>Something was changed that the user is not allowed to change.</summary>
+    public void Breach(CanaryResponse response, string what) => problems.Add($"BREACH  {response}: {what}");
+
+    public void Missing(CanaryResponse response, string what) => problems.Add($"MISSING {response}: {what}");
 
     /// <summary>The user is entitled to it, but it did not arrive: the request, the expectation or the Framework is wrong.</summary>
     public void Missing(CanaryResponse response, IEnumerable<string> markers)

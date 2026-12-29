@@ -23,7 +23,7 @@ The model is a small shop with three types, and each **role** is one way of conf
 | `OrderOnly` | orders `Read`, customers `None` |
 | `SensitiveByState` | type conditions only for a property: `SupplierInfo` of active products, `InternalComment` of sent orders |
 | `ToStringHidden` | the property that `ToString` returns (`Name`, `Order.Reference`) `None` in visible types |
-| `Operator` | type conditions only for operations (no test cases yet) |
+| `Operator` | type conditions only for operations: reads everything, operates only its own orders |
 | `Nobody`, `Admin` | no rules: nothing and everything |
 
 ## Projects
@@ -51,6 +51,7 @@ A failure lists every problem of the case:
 * `ERROR` the server answered 5xx
 * `STATUS` no leak, but not the expected answer
 * `MISSING` something the user is entitled to did not arrive (the request, the expectation or the Framework is wrong)
+* `BREACH` data was changed by a user that is not allowed to (operation tests look in the database, they do not trust the answer)
 
 ## Add a case
 

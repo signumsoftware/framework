@@ -82,6 +82,17 @@ public static class Expectations
         }
     }
 
+    /// <summary>
+    /// Who may execute or delete (any operation of the model on an existing row), written by hand like the rest.
+    /// </summary>
+    /// <param name="own">Order only: the order belongs to the user.</param>
+    public static bool CanOperate(CanaryUser? user, Type type, bool own) => user?.Role switch
+    {
+        CanaryRoles.Admin or CanaryRoles.Writer => true,
+        CanaryRoles.Operator => type == typeof(OrderEntity) && own, //Reads everything, operates only its own orders
+        _ => false, //Read only roles, roles without access and no session
+    };
+
     public static List<CanaryRow> VisibleRows(CanaryUser? user, Type type)
     {
         var access = For(user, type);

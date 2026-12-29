@@ -7,6 +7,7 @@ namespace Signum.Canary.Test.AccessPaths;
 /// <summary>
 /// FilesController: files are handed out as they are, without the serializer that hides types and properties.
 /// </summary>
+[Collection(CanaryHost.Collection)]
 public class FilesTests
 {
     static CanaryHost Host => CanaryHost.Current;

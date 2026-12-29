@@ -3,6 +3,7 @@ namespace Signum.Canary.Test.AccessPaths;
 /// <summary>
 /// QueryController: the paths that go through the LINQ provider. These were always right, they are the reference.
 /// </summary>
+[Collection(CanaryHost.Collection)]
 public class QueryTests
 {
     static CanaryHost Host => CanaryHost.Current;

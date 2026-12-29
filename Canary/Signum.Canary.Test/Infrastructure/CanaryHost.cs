@@ -20,6 +20,12 @@ namespace Signum.Canary.Test.Infrastructure;
 /// </summary>
 public class CanaryHost
 {
+    /// <summary>
+    /// Every test class is in this collection, so the classes do not run at the same time: the operation tests create
+    /// and delete rows, and a read test that lists a type while one of them disappears fails without a reason.
+    /// </summary>
+    public const string Collection = "Canary";
+
     static readonly Lazy<CanaryHost> current = new(() => new CanaryHost(), isThreadSafe: true);
     public static CanaryHost Current => current.Value;
 

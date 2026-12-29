@@ -25,7 +25,7 @@ public static class CanaryRoles
     public const string SensitiveByState = "SensitiveByState";
     /// <summary>A hidden property in a visible type: everything Read, but the property that ToString returns (Name, Order.Reference) None.</summary>
     public const string ToStringHidden = "ToStringHidden";
-    /// <summary>Type conditions only for operations: orders Write, but the operations only on own orders. No test cases yet.</summary>
+    /// <summary>Type conditions only for operations: orders Write, but the operations only on own orders.</summary>
     public const string Operator = "Operator";
 
     /// <summary>No rules at all.</summary>

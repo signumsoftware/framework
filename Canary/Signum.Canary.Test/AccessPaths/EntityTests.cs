@@ -3,6 +3,7 @@ namespace Signum.Canary.Test.AccessPaths;
 /// <summary>
 /// EntitiesController: the paths that hand out one entity or all the entities of a type by id, without a query.
 /// </summary>
+[Collection(CanaryHost.Collection)]
 public class EntityTests
 {
     static CanaryHost Host => CanaryHost.Current;
