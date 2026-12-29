@@ -97,6 +97,13 @@ public static class Expectations
         _ => false, //Read only roles, roles without access and no session
     };
 
+    /// <summary>
+    /// Who may get a new order from a constructor: the roles that can write some order. The source of the constructor
+    /// (a customer, products) has to be visible too; the roles that write orders read every customer and product.
+    /// </summary>
+    public static bool CanConstructOrder(CanaryUser? user) =>
+        user?.Role is CanaryRoles.Admin or CanaryRoles.Writer or CanaryRoles.Operator or CanaryRoles.OwnWriter;
+
     public static List<CanaryRow> VisibleRows(CanaryUser? user, Type type)
     {
         var access = For(user, type);

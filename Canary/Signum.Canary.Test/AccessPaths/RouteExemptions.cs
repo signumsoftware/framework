@@ -8,7 +8,6 @@ public static class RouteExemptions
 {
     const string EntityPaths = "Next phase (entity paths): same expectations as api/entity, not written yet";
     const string QueryPaths = "Next phase (query paths): same expectations as api/query/executeQuery, not written yet";
-    const string Operations = "Next phase (operations): constructors need constructor operations in the model; the others are variants of the covered paths (entity in the request, progress, can-execute)";
     const string FileEntities = "Phase Grid B: needs FileEntity / FilePathEntity in the schema (the module is not started yet)";
     const string Uploads = "Phase Grid B: writes a file, returns nothing stored. Needs a test for writing into a file type of a hidden type";
     const string Login = "Authentication itself, not authorization of data. Needs its own tests (lockout, token, cookie)";
@@ -37,14 +36,6 @@ public static class RouteExemptions
 
         // OperationController
         ["ANY (conventional) Signum.API.Controllers.OperationController.ForeachNDJson (Signum)"] = "Public helper method of OperationController without route attribute: not reachable with MapControllers, should not be public",
-        ["POST api/operation/construct/{operationKey}"] = Operations,
-        ["POST api/operation/constructFromEntity/{operationKey}"] = Operations,
-        ["POST api/operation/constructFromLite/{operationKey}"] = Operations,
-        ["POST api/operation/constructFromMany/{operationKey}"] = Operations,
-        ["POST api/operation/constructFromMultiple/{operationKey}"] = Operations,
-        ["POST api/operation/deleteEntity/{operationKey}"] = Operations,
-        ["POST api/operation/executeLiteWithProgress/{operationKey}"] = Operations,
-        ["POST api/operation/stateCanExecutes"] = Operations,
 
         // ReflectionController
         ["GET api/reflection/types"] = Reflection,

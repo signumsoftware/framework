@@ -109,7 +109,25 @@ public static class CanaryLogic
 
         new Graph<OrderEntity>.Execute(OrderOperation.Send)
         {
+            //As an expression, so api/operation/stateCanExecutes can ask it for many orders: it tells the state of each
+            CanExecuteExpression = o => o.State == OrderState.Sent ? OrderMessage.TheOrderIsAlreadySent.NiceToString() : null,
             Execute = (o, _) => o.State = OrderState.Sent,
+        }.Register();
+
+        //Constructors return a new order that is not saved: who may create orders, and from what
+        new Graph<OrderEntity>.Construct(OrderOperation.Create)
+        {
+            Construct = _ => new OrderEntity { State = OrderState.Draft, User = UserEntity.Current },
+        }.Register();
+
+        new Graph<OrderEntity>.ConstructFrom<CustomerEntity>(OrderOperation.CreateFromCustomer)
+        {
+            Construct = (customer, _) => new OrderEntity { State = OrderState.Draft, User = UserEntity.Current, Customer = customer },
+        }.Register();
+
+        new Graph<OrderEntity>.ConstructFromMany<ProductEntity>(OrderOperation.CreateFromProducts)
+        {
+            Construct = (products, _) => new OrderEntity { State = OrderState.Draft, User = UserEntity.Current, Product = products.First() },
         }.Register();
 
         TypeConditionLogic.RegisterCompile<OrderEntity>(CanaryTypeCondition.Sent, o => o.State == OrderState.Sent);

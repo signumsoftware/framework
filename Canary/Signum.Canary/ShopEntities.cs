@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Signum.Files;
 
 namespace Signum.Canary;
@@ -105,6 +106,12 @@ public class OrderEntity : Entity
     public override string ToString() => As.Expression(() => Reference);
 }
 
+public enum OrderMessage
+{
+    [Description("The order is already sent")]
+    TheOrderIsAlreadySent,
+}
+
 public enum OrderState
 {
     Draft,
@@ -117,6 +124,10 @@ public static class OrderOperation
     public static ExecuteSymbol<OrderEntity> Save;
     public static ExecuteSymbol<OrderEntity> Send;
     public static DeleteSymbol<OrderEntity> Delete;
+
+    public static ConstructSymbol<OrderEntity>.Simple Create;
+    public static ConstructSymbol<OrderEntity>.From<CustomerEntity> CreateFromCustomer;
+    public static ConstructSymbol<OrderEntity>.FromMany<ProductEntity> CreateFromProducts;
 }
 
 [AutoInit]

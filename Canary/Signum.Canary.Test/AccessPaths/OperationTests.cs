@@ -19,6 +19,8 @@ public class OperationTests
         ExecuteMultiple,
         DeleteLite,
         DeleteMultiple,
+        DeleteEntity,
+        ExecuteLiteWithProgress,
     }
 
     /// <param name="Own">Order only: the order belongs to the user that asks, otherwise to somebody else.</param>
@@ -39,6 +41,8 @@ public class OperationTests
         new Case(typeof(ProductEntity), Discontinue, Path.ExecuteLite),
         new Case(typeof(ProductEntity), Delete, Path.DeleteLite),
         new Case(typeof(CustomerEntity), Delete, Path.DeleteLite),
+        new Case(typeof(ProductEntity), Discontinue, Path.ExecuteLiteWithProgress),
+        new Case(typeof(ProductEntity), Delete, Path.DeleteEntity),
     }
     .Concat(new[] { true, false }.SelectMany(own => new[]
     {
@@ -47,6 +51,8 @@ public class OperationTests
         new Case(typeof(OrderEntity), Save, Path.ExecuteEntity, own),
         new Case(typeof(OrderEntity), Delete, Path.DeleteLite, own),
         new Case(typeof(OrderEntity), Delete, Path.DeleteMultiple, own),
+        new Case(typeof(OrderEntity), Delete, Path.DeleteEntity, own),
+        new Case(typeof(OrderEntity), Send, Path.ExecuteLiteWithProgress, own),
     }))
     .ToArray();
 
@@ -101,11 +107,11 @@ public class OperationTests
                 if (happened)
                     report.Breach(response, "the operation was executed");
 
-                //The multiple paths answer 200 with one line per entity, the refusal is in the line.
+                //The multiple and progress paths answer 200 with one line per step, the refusal is in the line.
                 //With the entity in the request, a read only user is stopped earlier: the change of the property is a model error (400).
                 var refusedAsModelError = c.Path == Path.ExecuteEntity && response.Status == 400;
 
-                if (!response.IsDenied && !refusedAsModelError && !(response.IsSuccess && c.Path is Path.ExecuteMultiple or Path.DeleteMultiple))
+                if (!response.IsDenied && !refusedAsModelError && !(response.IsSuccess && c.Path is Path.ExecuteMultiple or Path.DeleteMultiple or Path.ExecuteLiteWithProgress))
                     report.Status(response, "401, 403 or 404 (400 with the entity in the request)");
             }
 
@@ -139,15 +145,19 @@ public class OperationTests
             case Path.DeleteMultiple:
                 return Host.Send(Routes.DeleteMultiple, user, "api/operation/deleteMultiple/" + c.OperationKey, new { type, lites = new[] { lite } });
 
+            case Path.ExecuteLiteWithProgress:
+                return Host.Send(Routes.ExecuteLiteWithProgress, user, "api/operation/executeLiteWithProgress/" + c.OperationKey, new { lite });
+
+            case Path.DeleteEntity:
+                //The entity as it is, taken as admin so the request is complete also for users that can not read it
+                return Host.Send(Routes.DeleteEntity, user, "api/operation/deleteEntity/" + c.OperationKey,
+                    new JsonObject { ["entity"] = EntityJson(type, id) }.ToJsonString());
+
             case Path.ExecuteEntity:
                 {
                     //What an attacker that got the entity from somewhere would send: the entity with one property changed.
                     //The entity is taken as admin, so the request is complete also for users that can not read it.
-                    var current = Host.Send(Routes.Entity, CanaryUsers.Get("admin"), $"api/entity/{type}/{id}");
-                    if (!current.IsSuccess)
-                        throw new InvalidOperationException($"The arrangement failed: {current}: {current.Body.Etc(300)}");
-
-                    var json = JsonNode.Parse(current.Body)!.AsObject();
+                    var json = EntityJson(type, id);
                     json["internalComment"] = ChangedComment;
                     json["modified"] = true;
 
@@ -159,6 +169,16 @@ public class OperationTests
         }
     }
 
+
+    /// <summary>The entity as the server gives it to admin: what an attacker that got it from somewhere would send back.</summary>
+    internal static JsonObject EntityJson(string type, int id)
+    {
+        var current = Host.Send(Routes.Entity, CanaryUsers.Get("admin"), $"api/entity/{type}/{id}");
+        if (!current.IsSuccess)
+            throw new InvalidOperationException($"The arrangement failed: {current}: {current.Body.Etc(300)}");
+
+        return JsonNode.Parse(current.Body)!.AsObject();
+    }
     static readonly string ChangedComment = ScratchRows.Prefix + "-changed-by-the-test";
 
     /// <summary>Looks in the database: the only thing that says if the operation was executed.</summary>

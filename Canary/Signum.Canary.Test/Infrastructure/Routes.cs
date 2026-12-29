@@ -22,6 +22,15 @@ public static class Routes
     public const string DeleteLite = "POST api/operation/deleteLite/{operationKey}";
     public const string DeleteMultiple = "POST api/operation/deleteMultiple/{operationKey}";
 
+    public const string DeleteEntity = "POST api/operation/deleteEntity/{operationKey}";
+    public const string ExecuteLiteWithProgress = "POST api/operation/executeLiteWithProgress/{operationKey}";
+    public const string Construct = "POST api/operation/construct/{operationKey}";
+    public const string ConstructFromEntity = "POST api/operation/constructFromEntity/{operationKey}";
+    public const string ConstructFromLite = "POST api/operation/constructFromLite/{operationKey}";
+    public const string ConstructFromMany = "POST api/operation/constructFromMany/{operationKey}";
+    public const string ConstructFromMultiple = "POST api/operation/constructFromMultiple/{operationKey}";
+    public const string StateCanExecutes = "POST api/operation/stateCanExecutes";
+
     public const string DownloadEmbeddedFilePath = "GET api/files/downloadEmbeddedFilePath/{rootType}/{id}";
 
     public static readonly string[] Covered =
@@ -39,6 +48,14 @@ public static class Routes
         ExecuteMultiple,
         DeleteLite,
         DeleteMultiple,
+        DeleteEntity,
+        ExecuteLiteWithProgress,
+        Construct,
+        ConstructFromEntity,
+        ConstructFromLite,
+        ConstructFromMany,
+        ConstructFromMultiple,
+        StateCanExecutes,
         DownloadEmbeddedFilePath,
     ];
 }
