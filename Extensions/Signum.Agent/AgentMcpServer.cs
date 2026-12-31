@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
+using Signum.API;
 using Signum.API.Filters;
 using Signum.Authorization;
 using Signum.Authorization.AuthToken;
@@ -80,6 +81,13 @@ public static class AgentMcpServer
             Scopes = options.Scopes.Where(s => s != "offline_access").ToArray(),
             NiceName = niceName,
         });
+
+        // The texts of the link (McpMessage) also go to a user who may use the server but sees no entity of this namespace
+        var ns = typeof(McpMessage).Namespace!;
+        ReflectionServer.RegisterLike(typeof(McpMessage), () =>
+            UserHolder.Current != null && (options.Permission == null || PermissionAuthLogic.IsAuthorized(options.Permission)) ||
+            AuthServer.entitiesByNamespace.Value.TryGetC(ns)?.Any(t => TypeAuthLogic.GetAllowed(t).MaxUI() > TypeAllowedBasic.None) == true,
+            overrideRegistration: true);
 
         string Origin(HttpContext http) => $"{http.Request.Scheme}://{http.Request.Host}";
         string MetadataUrl(HttpContext http) => Origin(http) + "/.well-known/oauth-protected-resource" + http.Request.PathBase + path;

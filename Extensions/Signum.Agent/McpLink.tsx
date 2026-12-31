@@ -11,7 +11,8 @@ import { McpMessage } from './Signum.Agent'
 // for that endpoint only. No API key goes in this URL.
 //
 // Lazy-load it from the Layout and show it only to users the server lets in, e.g.
-//   {AppContext.isPermissionAuthorized(MyPermission.AccessToMCP) && <React.Suspense fallback={null}><McpLink /></React.Suspense>}
+//   {AppContext.isPermissionAuthorized(MyPermission.UseMcpServer) && <React.Suspense fallback={null}><McpLink /></React.Suspense>}
+// with the permission the application declares and gives to AgentMcpServer.Options.Permission: this file stays out of the main bundle.
 export default function McpLink(p: {
   /** Where MapAgentMcpServer mounted the server (Options.Path). */
   path?: string;
