@@ -44,13 +44,23 @@ export default function ChangePasswordPage(): React.JSX.Element {
     AuthClient.API.changePassword(request)
       .then(lr => {
         AuthClient.setAuthToken(lr.token, lr.authenticationType);
-        AuthClient.setCurrentUser(lr.userEntity);
-        AuthClient.setPendingPasswordChangeUser(undefined);
-        
+
         if (mustChangePassword) {
-          const back = QueryString.parse(window.location.search).back;
-          AuthClient.Options.onLogin(back);
+          // The end of a login with user name and password that LoginPage left half way, like there
+          const after = AuthClient.LoginOptions.afterPasswordLogin;
+          const loginRequest: AuthClient.API.LoginRequest = { userName: lr.userEntity.userName, password: request.newPassword };
+
+          return (after ? after(lr, loginRequest).catch(e => console.error(e)) : Promise.resolve()).then(() => {
+            AuthClient.setCurrentUser(lr.userEntity);
+            AuthClient.setPendingPasswordChangeUser(undefined);
+
+            const back = QueryString.parse(window.location.search).back;
+            AuthClient.Options.onLogin(back);
+          });
         } else {
+          AuthClient.setCurrentUser(lr.userEntity);
+          AuthClient.setPendingPasswordChangeUser(undefined);
+
           AppContext.resetUI();
           AppContext.navigate("/auth/changePasswordSuccess");
         }

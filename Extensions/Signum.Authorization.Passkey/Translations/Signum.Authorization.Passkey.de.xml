@@ -1,0 +1,51 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Translations>
+  <Type Name="PasskeyEntity" Description="Passkey" PluralDescription="Passkeys" Gender="m">
+    <Member Name="AaGuid" Description="AAGUID" />
+    <Member Name="CreatedFromUserAgent" Description="Erstellt mit Browser" />
+    <Member Name="CreatedFromUserHostAddress" Description="Erstellt von Adresse" />
+    <Member Name="CreationDate" Description="Erstellungsdatum" />
+    <Member Name="CredentialId" Description="Credential-ID" />
+    <Member Name="IsBackedUp" Description="Ist gesichert" />
+    <Member Name="IsBackupEligible" Description="Ist sicherungsfähig" />
+    <Member Name="LastUsed" Description="Zuletzt verwendet" />
+    <Member Name="Name" Description="Name" />
+    <Member Name="PublicKey" Description="Öffentlicher Schlüssel" />
+    <Member Name="SignCount" Description="Signaturzähler" />
+    <Member Name="Transports" Description="Übertragungswege" />
+    <Member Name="User" Description="Benutzer" />
+  </Type>
+  <Type Name="PasskeyMessage">
+    <Member Name="ACopyExistsRightNowOutsideTheDeviceWhereItWasCreated" Description="Es existiert derzeit eine Kopie außerhalb des Geräts, auf dem er erstellt wurde" />
+    <Member Name="AddAPasskey" Description="Passkey hinzufügen" />
+    <Member Name="AddAPasskeyFor0" Description="Passkey für {0} hinzufügen" />
+    <Member Name="Created" Description="Erstellt" />
+    <Member Name="DoNotAskAgainOnThisDevice" Description="Auf diesem Gerät nicht mehr fragen" />
+    <Member Name="DoYouWantToAddAPasskeyToThisDevice" Description="Möchten Sie einen Passkey zu diesem Gerät hinzufügen? Beim nächsten Mal können Sie sich mit Fingerabdruck, Gesicht oder Bildschirmsperre statt mit Ihrem Passwort anmelden." />
+    <Member Name="DoYouWantToRemoveThePasskey0" Description="Möchten Sie den Passkey '{0}' entfernen? Sie können sich dann nicht mehr damit anmelden." />
+    <Member Name="EnterTheCurrentPasswordOf0ToAddAPasskey" Description="Geben Sie das aktuelle Passwort von {0} ein, um einen Passkey hinzuzufügen" />
+    <Member Name="ItCanBeSyncedToOtherDevicesLikeInAPasswordManager" Description="Er kann mit anderen Geräten synchronisiert werden, wie in einem Passwortmanager. Andernfalls existiert er nur auf einem Gerät oder Sicherheitsschlüssel." />
+    <Member Name="LastUsed" Description="Zuletzt verwendet" />
+    <Member Name="NameOfThePasskey" Description="Name des Passkeys" />
+    <Member Name="NeverUsed" Description="Nie verwendet" />
+    <Member Name="NotNow" Description="Nicht jetzt" />
+    <Member Name="Passkey" Description="Passkey" />
+    <Member Name="PasskeyOf0" Description="Passkey von {0}" />
+    <Member Name="Passkeys" Description="Passkeys" />
+    <Member Name="PasskeysAreNotSupportedByThisBrowser" Description="Passkeys werden von diesem Browser nicht unterstützt" />
+    <Member Name="PasskeysLetYouSignInWithYourFingerprintFaceScreenLockOrASecurityKey" Description="Mit Passkeys melden Sie sich per Fingerabdruck, Gesicht, Bildschirmsperre oder Sicherheitsschlüssel statt mit einem Passwort an." />
+    <Member Name="SignInFasterNextTime" Description="Beim nächsten Mal schneller anmelden" />
+    <Member Name="SignInWithAPasskey" Description="Mit Passkey anmelden" />
+    <Member Name="ThePasskey0HasBeenAdded" Description="Der Passkey '{0}' wurde hinzugefügt" />
+    <Member Name="ThePasskeyIsNotValid" Description="Der Passkey ist nicht gültig" />
+    <Member Name="ThePasskeyRequestHasExpiredPleaseTryAgain" Description="Die Passkey-Anfrage ist abgelaufen, bitte versuchen Sie es erneut" />
+    <Member Name="TheUser0CanNotUsePasskeys" Description="Der Benutzer {0} kann keine Passkeys verwenden" />
+    <Member Name="ThisDeviceAlreadyHasAPasskeyForYourUser" Description="Dieses Gerät hat bereits einen Passkey für Ihren Benutzer" />
+    <Member Name="ThisPasskeyIsNoLongerRegisteredHereRemoveItFromYourDeviceOrPasswordManager" Description="Dieser Passkey ist hier nicht mehr registriert. Entfernen Sie ihn von Ihrem Gerät oder aus Ihrem Passwortmanager." />
+    <Member Name="YouCanNotHaveMoreThan0Passkeys" Description="Sie können nicht mehr als {0} Passkeys haben" />
+    <Member Name="YouHaveNoPasskeysYet" Description="Sie haben noch keine Passkeys" />
+  </Type>
+  <Type Name="PasskeyOperation">
+    <Member Name="Delete" Description="Löschen" />
+  </Type>
+</Translations>

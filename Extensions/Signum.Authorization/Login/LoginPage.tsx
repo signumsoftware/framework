@@ -29,6 +29,7 @@ export default function LoginPage(): React.JSX.Element {
         </div>
       </div>
       {showLoginForm && <LoginForm ctx={ctx} />}
+      {showLoginForm && AuthClient.LoginOptions.loginFormButtons && AuthClient.LoginOptions.loginFormButtons(ctx)}
       {AuthClient.LoginOptions.customLoginButtons && AuthClient.LoginOptions.customLoginButtons(ctx)}
       {AuthClient.LoginOptions.showLoginForm == "initially_not" && showLoginForm == false &&
         <div className="row">
@@ -79,8 +80,12 @@ export function LoginForm(p: { ctx: AuthClient.LoginContext }): React.JSX.Elemen
           AuthClient.setPendingPasswordChangeUser(lr.userEntity);
           AppContext.navigate("/auth/changePassword" + (back ? "?back=" + encodeURIComponent(back) : ""));
         } else {
-          AuthClient.setCurrentUser(lr.userEntity);
-          AuthClient.Options.onLogin(back);
+          const after = AuthClient.LoginOptions.afterPasswordLogin;
+
+          return (after ? after(lr, request).catch(e => console.error(e)) : Promise.resolve()).then(() => {
+            AuthClient.setCurrentUser(lr.userEntity);
+            AuthClient.Options.onLogin(back);
+          });
         }
       })
       .catch((e: ValidationError) => {

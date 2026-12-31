@@ -1,0 +1,51 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Translations>
+  <Type Name="PasskeyEntity" Description="Llave de acceso" PluralDescription="Llaves de acceso" Gender="f">
+    <Member Name="AaGuid" Description="AAGUID" />
+    <Member Name="CreatedFromUserAgent" Description="Creada desde el navegador" />
+    <Member Name="CreatedFromUserHostAddress" Description="Creada desde la dirección" />
+    <Member Name="CreationDate" Description="Fecha de creación" />
+    <Member Name="CredentialId" Description="Id de credencial" />
+    <Member Name="IsBackedUp" Description="Tiene copia de seguridad" />
+    <Member Name="IsBackupEligible" Description="Admite copia de seguridad" />
+    <Member Name="LastUsed" Description="Último uso" />
+    <Member Name="Name" Description="Nombre" />
+    <Member Name="PublicKey" Description="Clave pública" />
+    <Member Name="SignCount" Description="Contador de firmas" />
+    <Member Name="Transports" Description="Transportes" />
+    <Member Name="User" Description="Usuario" />
+  </Type>
+  <Type Name="PasskeyMessage">
+    <Member Name="ACopyExistsRightNowOutsideTheDeviceWhereItWasCreated" Description="Ahora mismo existe una copia fuera del dispositivo donde se creó" />
+    <Member Name="AddAPasskey" Description="Añadir una llave de acceso" />
+    <Member Name="AddAPasskeyFor0" Description="Añadir una llave de acceso para {0}" />
+    <Member Name="Created" Description="Creada" />
+    <Member Name="DoNotAskAgainOnThisDevice" Description="No volver a preguntar en este dispositivo" />
+    <Member Name="DoYouWantToAddAPasskeyToThisDevice" Description="¿Quieres añadir una llave de acceso a este dispositivo? La próxima vez podrás iniciar sesión con tu huella, tu cara o el bloqueo de pantalla en lugar de tu contraseña." />
+    <Member Name="DoYouWantToRemoveThePasskey0" Description="¿Quieres eliminar la llave de acceso '{0}'? Ya no podrás iniciar sesión con ella." />
+    <Member Name="EnterTheCurrentPasswordOf0ToAddAPasskey" Description="Introduce la contraseña actual de {0} para añadir una llave de acceso" />
+    <Member Name="ItCanBeSyncedToOtherDevicesLikeInAPasswordManager" Description="Se puede sincronizar con otros dispositivos, como en un gestor de contraseñas. Si no, solo existe en un dispositivo o llave de seguridad." />
+    <Member Name="LastUsed" Description="Último uso" />
+    <Member Name="NameOfThePasskey" Description="Nombre de la llave de acceso" />
+    <Member Name="NeverUsed" Description="Nunca usada" />
+    <Member Name="NotNow" Description="Ahora no" />
+    <Member Name="Passkey" Description="Llave de acceso" />
+    <Member Name="PasskeyOf0" Description="Llave de acceso de {0}" />
+    <Member Name="Passkeys" Description="Llaves de acceso" />
+    <Member Name="PasskeysAreNotSupportedByThisBrowser" Description="Este navegador no admite llaves de acceso" />
+    <Member Name="PasskeysLetYouSignInWithYourFingerprintFaceScreenLockOrASecurityKey" Description="Las llaves de acceso te permiten iniciar sesión con tu huella, tu cara, el bloqueo de pantalla o una llave de seguridad, en lugar de una contraseña." />
+    <Member Name="SignInFasterNextTime" Description="Inicia sesión más rápido la próxima vez" />
+    <Member Name="SignInWithAPasskey" Description="Iniciar sesión con una llave de acceso" />
+    <Member Name="ThePasskey0HasBeenAdded" Description="La llave de acceso '{0}' ha sido añadida" />
+    <Member Name="ThePasskeyIsNotValid" Description="La llave de acceso no es válida" />
+    <Member Name="ThePasskeyRequestHasExpiredPleaseTryAgain" Description="La solicitud de llave de acceso ha caducado, inténtalo de nuevo" />
+    <Member Name="TheUser0CanNotUsePasskeys" Description="El usuario {0} no puede usar llaves de acceso" />
+    <Member Name="ThisDeviceAlreadyHasAPasskeyForYourUser" Description="Este dispositivo ya tiene una llave de acceso para tu usuario" />
+    <Member Name="ThisPasskeyIsNoLongerRegisteredHereRemoveItFromYourDeviceOrPasswordManager" Description="Esta llave de acceso ya no está registrada aquí. Elimínala de tu dispositivo o de tu gestor de contraseñas." />
+    <Member Name="YouCanNotHaveMoreThan0Passkeys" Description="No puedes tener más de {0} llaves de acceso" />
+    <Member Name="YouHaveNoPasskeysYet" Description="Todavía no tienes llaves de acceso" />
+  </Type>
+  <Type Name="PasskeyOperation">
+    <Member Name="Delete" Description="Eliminar" />
+  </Type>
+</Translations>

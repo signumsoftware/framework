@@ -62,9 +62,13 @@ export namespace AuthClient {
 
   export const LoginOptions = {
     customLoginButtons: null as ((ctx: LoginContext) => React.ReactNode) | null,
+    /* Like customLoginButtons, but only rendered while the user name and password form is visible */
+    loginFormButtons: null as ((ctx: LoginContext) => React.ReactNode) | null,
     showLoginForm: "yes" as "yes" | "no" | "initially_not",
     usernameLabel: (): string => LoginAuthMessage.Username.niceToString(),
     resetPasswordControl: () => null as null | React.ReactElement,
+    /* Runs after a successful login with user name and password, before the application reloads for the user. Errors are ignored. */
+    afterPasswordLogin: null as ((lr: API.LoginResponse, request: API.LoginRequest) => Promise<void>) | null,
   };
 
   var notifyLogout: boolean;
@@ -276,7 +280,7 @@ export namespace AuthClient {
   }
   
   
-  export type AuthenticationType = "database" | "resetPassword" | "changePassword" | "api-key" | "azureAD" | "cookie" | "windows";
+  export type AuthenticationType = "database" | "resetPassword" | "changePassword" | "api-key" | "azureAD" | "cookie" | "windows" | "passkey";
   
   export namespace API {
     export interface LoginRequest {

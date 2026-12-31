@@ -34,5 +34,6 @@ export const LoginAttemptType: EnumType<LoginAttemptType> = new EnumType<LoginAt
 export type LoginAttemptType =
   "Login" |
   "ResetPasswordRequest" |
-  "ResetPasswordExecute";
+  "ResetPasswordExecute" |
+  "PasskeyLogin";
 

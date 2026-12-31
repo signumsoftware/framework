@@ -40,6 +40,7 @@ public enum LoginAttemptType
     Login,
     ResetPasswordRequest,
     ResetPasswordExecute,
+    PasskeyLogin,
 }
 
 public enum LoginAttemptResult
